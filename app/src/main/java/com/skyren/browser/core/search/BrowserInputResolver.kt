@@ -14,7 +14,9 @@ sealed interface BrowserInputResult {
 
     data class Search(val url: String) : BrowserInputResult
 
-    data class Invalid(val reason: String) : BrowserInputResult
+    data class Invalid(
+        val reason: String,
+    ) : BrowserInputResult
 }
 
 /**
@@ -25,15 +27,20 @@ sealed interface BrowserInputResult {
  */
 object BrowserInputResolver {
     private val explicitScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
-    private val blockedScheme = Regex(
-        "^(javascript|data|file|content|intent|mailto|tel):",
-        RegexOption.IGNORE_CASE,
-    )
-    private val domainLike = Regex(
-        "^(localhost|(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}|\\d{1,3}(?:\\.\\d{1,3}){3})(?::\\d{1,5})?(?:[/?#].*)?$",
-    )
+    private val blockedScheme =
+        Regex(
+            "^(javascript|data|file|content|intent|mailto|tel):",
+            RegexOption.IGNORE_CASE,
+        )
+    private val domainLike =
+        Regex(
+            "^(localhost|(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}|\\d{1,3}(?:\\.\\d{1,3}){3})(?::\\d{1,5})?(?:[/?#].*)?$",
+        )
 
-    fun resolve(input: String, engine: SearchEngine): BrowserInputResult {
+    fun resolve(
+        input: String,
+        engine: SearchEngine,
+    ): BrowserInputResult {
         val value = input.trim()
         if (value.isEmpty()) {
             return BrowserInputResult.Invalid("Digite um endereço ou termo de pesquisa.")
@@ -61,14 +68,17 @@ object BrowserInputResolver {
         return BrowserInputResult.Search(engine.searchEndpoint + encoded)
     }
 
-    private fun validateHttpUrl(value: String): BrowserInputResult {
-        return try {
+    private fun validateHttpUrl(value: String): BrowserInputResult =
+        try {
             val uri = URI(value)
             val scheme = uri.scheme?.lowercase()
             val host = uri.host
             val validPort = uri.port == -1 || uri.port in 1..65535
-            if (scheme !in setOf("http", "https") || host.isNullOrBlank() ||
-                uri.rawUserInfo != null || !validPort
+            if (
+                scheme !in setOf("http", "https") ||
+                host.isNullOrBlank() ||
+                uri.rawUserInfo != null ||
+                !validPort
             ) {
                 BrowserInputResult.Invalid("Esse endereço não é válido.")
             } else {
@@ -77,5 +87,4 @@ object BrowserInputResolver {
         } catch (_: Exception) {
             BrowserInputResult.Invalid("Não foi possível interpretar esse endereço.")
         }
-    }
 }
