@@ -1,0 +1,136 @@
+package com.skyren.browser.core.engine
+
+import android.annotation.SuppressLint
+import android.net.http.SslError
+import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+
+/** UI-thread-only WebView adapter owned by exactly one browser tab. */
+@SuppressLint("SetJavaScriptEnabled")
+class AndroidWebViewEngine(
+    context: android.content.Context,
+    private val callbacks: Callbacks,
+) : BrowserEngine {
+    interface Callbacks {
+        fun onPageStarted(url: String)
+        fun onPageFinished(url: String, title: String)
+        fun onProgress(progress: Int)
+        fun onMainFrameError(message: String)
+        fun onRendererGone()
+    }
+
+    val webView = WebView(context)
+
+    init {
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            loadsImagesAutomatically = true
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
+            safeBrowsingEnabled = true
+        }
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest,
+            ): Boolean {
+                val scheme = request.url.scheme?.lowercase()
+                return scheme != "http" && scheme != "https"
+            }
+
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                callbacks.onPageStarted(url)
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                callbacks.onPageFinished(url, view.title.orEmpty())
+            }
+
+            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+                handler.cancel()
+                callbacks.onMainFrameError("A conexão segura falhou. O SKYREN bloqueou esta página.")
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                (view.parent as? ViewGroup)?.removeView(view)
+                view.destroy()
+                callbacks.onRendererGone()
+                return true
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                response: WebResourceResponse,
+            ) {
+                if (request.isForMainFrame) {
+                    callbacks.onMainFrameError("O site respondeu com erro HTTP ${response.statusCode}.")
+                }
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) {
+                    callbacks.onMainFrameError(
+                        "Não foi possível carregar esta página. Verifique sua conexão e tente novamente.",
+                    )
+                }
+            }
+        }
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView, newProgress: Int) {
+                callbacks.onProgress(newProgress)
+            }
+        }
+    }
+
+    override fun load(url: String) = safely("load") { webView.loadUrl(url) }
+
+    override fun goBack(): Boolean = safely("go back") {
+        if (webView.canGoBack()) {
+            webView.goBack()
+            true
+        } else {
+            false
+        }
+    }
+
+    override fun goForward(): Boolean = safely("go forward") {
+        if (webView.canGoForward()) {
+            webView.goForward()
+            true
+        } else {
+            false
+        }
+    }
+
+    override fun reload() = safely("reload") { webView.reload() }
+
+    override fun stopLoading() = safely("stop loading") { webView.stopLoading() }
+
+    override fun destroy() = safely("destroy") {
+        (webView.parent as? ViewGroup)?.removeView(webView)
+        webView.webChromeClient = null
+        webView.webViewClient = WebViewClient()
+        webView.stopLoading()
+        webView.destroy()
+    }
+
+    private inline fun <T> safely(operation: String, block: () -> T): T =
+        try {
+            block()
+        } catch (failure: IllegalStateException) {
+            throw BrowserEngineException("Unable to $operation WebView.", failure)
+        }
+}
