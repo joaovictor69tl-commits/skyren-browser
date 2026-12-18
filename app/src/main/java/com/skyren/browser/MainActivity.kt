@@ -4,6 +4,9 @@ import android.annotation.SuppressLint
 import android.os.Bundle
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
+import android.net.http.SslError
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -22,6 +25,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,10 +62,18 @@ private fun SkyrenBrowser() {
     var address by remember { mutableStateOf("https://www.google.com") }
     var currentUrl by remember { mutableStateOf("https://www.google.com") }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var webViewGeneration by remember { mutableStateOf(0) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var canGoForward by remember { mutableStateOf(false) }
     var searchEngine by remember { mutableStateOf(SearchEngine.GOOGLE) }
     var searchMenuExpanded by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
+
+    fun syncNavigationState(view: WebView) {
+        canGoBack = view.canGoBack()
+        canGoForward = view.canGoForward()
+    }
 
     fun navigate(rawInput: String) {
         when (val result = BrowserInputResolver.resolve(rawInput, searchEngine)) {
@@ -81,7 +93,7 @@ private fun SkyrenBrowser() {
         }
     }
 
-    BackHandler(enabled = webView?.canGoBack() == true) {
+    BackHandler(enabled = canGoBack) {
         webView?.goBack()
     }
 
@@ -156,13 +168,13 @@ private fun SkyrenBrowser() {
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(
-                enabled = webView?.canGoBack() == true,
+                enabled = canGoBack,
                 onClick = { webView?.goBack() }
             ) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Voltar")
             }
             IconButton(
-                enabled = webView?.canGoForward() == true,
+                enabled = canGoForward,
                 onClick = { webView?.goForward() }
             ) {
                 Icon(Icons.Default.ArrowForward, contentDescription = "Avançar")
@@ -192,6 +204,7 @@ private fun SkyrenBrowser() {
             shape = RoundedCornerShape(18.dp),
             color = Color.White
         ) {
+            key(webViewGeneration) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { viewContext ->
@@ -218,12 +231,50 @@ private fun SkyrenBrowser() {
                             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                                 isLoading = true
                                 errorMessage = null
+                                syncNavigationState(view)
                             }
 
                             override fun onPageFinished(view: WebView, url: String) {
                                 currentUrl = url
                                 address = url
                                 isLoading = false
+                                syncNavigationState(view)
+                            }
+
+                            override fun onReceivedSslError(
+                                view: WebView,
+                                handler: SslErrorHandler,
+                                error: SslError
+                            ) {
+                                handler.cancel()
+                                isLoading = false
+                                errorMessage = "A conexão segura falhou. O SKYREN bloqueou esta página."
+                            }
+
+                            override fun onRenderProcessGone(
+                                view: WebView,
+                                detail: RenderProcessGoneDetail
+                            ): Boolean {
+                                isLoading = false
+                                canGoBack = false
+                                canGoForward = false
+                                errorMessage = "O mecanismo da página foi reiniciado. Tente carregar novamente."
+                                (view.parent as? android.view.ViewGroup)?.removeView(view)
+                                view.stopLoading()
+                                view.destroy()
+                                webView = null
+                                webViewGeneration += 1
+                                return true
+                            }
+
+                            override fun onReceivedHttpError(
+                                view: WebView,
+                                request: WebResourceRequest,
+                                response: android.webkit.WebResourceResponse
+                            ) {
+                                if (request.isForMainFrame) {
+                                    errorMessage = "O site respondeu com erro HTTP ${response.statusCode}."
+                                }
                             }
 
                             override fun onReceivedError(
@@ -248,6 +299,7 @@ private fun SkyrenBrowser() {
                 },
                 update = { view -> webView = view }
             )
+            }
         }
     }
 }
