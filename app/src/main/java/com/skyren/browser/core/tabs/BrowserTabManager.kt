@@ -55,7 +55,7 @@ class BrowserTabManager(
         tabs[tab.id] = tab
         try {
             activate(tab.id)
-        } catch (failure: Exception) {
+        } catch (failure: RuntimeException) {
             tabs.remove(tab.id)
             persist()
             throw failure
@@ -77,7 +77,7 @@ class BrowserTabManager(
         val engine = engineFactory.create(tabId)
         try {
             engine.load(tab.url)
-        } catch (failure: Exception) {
+        } catch (failure: RuntimeException) {
             runCatching { engine.stopLoading() }
             runCatching { engine.destroy() }
             throw failure
