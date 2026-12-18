@@ -1,6 +1,7 @@
 package com.skyren.browser.core.tabs
 
 import com.skyren.browser.core.engine.BrowserEngine
+import com.skyren.browser.core.engine.BrowserEngineException
 import com.skyren.browser.core.engine.BrowserEngineFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -83,11 +84,46 @@ class BrowserTabManagerTest {
 
         val failure = runCatching { manager.openTab("https://broken.example") }.exceptionOrNull()
 
-        assertTrue(failure is IllegalStateException)
+        assertTrue(failure is BrowserEngineException)
         assertEquals(listOf(first.id), manager.snapshots().map { it.id })
         assertEquals(first.id, manager.activeId())
         assertEquals(listOf(first.id), store.savedTabs.map { it.id })
         assertEquals(1, manager.liveEngineCount())
+        assertTrue(factory.lastCreatedEngine?.destroyed == true)
+    }
+
+    @Test
+    fun failedEngineCreationRollsBackNewTab() {
+        val factory = RecordingFactory()
+        val store = MemorySessionStore()
+        val manager = manager(factory, store)
+        factory.failNextCreate = true
+
+        val failure = runCatching { manager.openTab("https://factory-failure.example") }.exceptionOrNull()
+
+        assertTrue(failure is BrowserEngineException)
+        assertTrue(manager.snapshots().isEmpty())
+        assertNull(manager.activeId())
+        assertTrue(store.savedTabs.isEmpty())
+        assertEquals(0, manager.liveEngineCount())
+    }
+
+    @Test
+    fun failedRestoredTabLoadDisposesRendererAndKeepsTabMetadata() {
+        val factory = RecordingFactory()
+        factory.failNextLoad = true
+        val store = MemorySessionStore(
+            listOf(BrowserTabSnapshot("restored", "https://restore-failure.example")),
+            activeId = "restored",
+        )
+        val manager = manager(factory, store)
+
+        val failure = runCatching { manager.activate("restored") }.exceptionOrNull()
+
+        assertTrue(failure is BrowserEngineException)
+        assertEquals(listOf("restored"), manager.snapshots().map { it.id })
+        assertEquals("restored", manager.activeId())
+        assertEquals(0, manager.liveEngineCount())
         assertTrue(factory.lastCreatedEngine?.destroyed == true)
     }
 
@@ -120,13 +156,12 @@ class BrowserTabManagerTest {
 
     @Test
     fun restoredSessionDropsIncognitoMetadata() {
-        val store =
-            MemorySessionStore(
-                listOf(
-                    BrowserTabSnapshot("normal", "https://normal.example"),
-                    BrowserTabSnapshot("private", "https://private.example", isIncognito = true),
-                ),
-            )
+        val store = MemorySessionStore(
+            listOf(
+                BrowserTabSnapshot("normal", "https://normal.example"),
+                BrowserTabSnapshot("private", "https://private.example", isIncognito = true),
+            ),
+        )
         val manager = manager(RecordingFactory(), store)
 
         assertEquals(listOf("normal"), manager.snapshots().map { it.id })
@@ -134,11 +169,10 @@ class BrowserTabManagerTest {
 
     @Test
     fun restoresActiveTabIdWithoutCreatingRendererEagerly() {
-        val store =
-            MemorySessionStore(
-                listOf(BrowserTabSnapshot("restored", "https://restore.example")),
-                activeId = "restored",
-            )
+        val store = MemorySessionStore(
+            listOf(BrowserTabSnapshot("restored", "https://restore.example")),
+            activeId = "restored",
+        )
         val manager = manager(RecordingFactory(), store)
 
         assertEquals("restored", manager.activeId())
@@ -202,13 +236,22 @@ class BrowserTabManagerTest {
         var nextId = 1
         var lastLoadedUrl: String? = null
         var failNextLoad = false
+        var failNextCreate = false
         var lastCreatedEngine: FakeEngine? = null
 
-        override fun create(tabId: String): BrowserEngine =
-            FakeEngine().also {
+        override fun create(tabId: String): BrowserEngine {
+            if (failNextCreate) {
+                failNextCreate = false
+                throw BrowserEngineException(
+                    "Simulated renderer factory failure",
+                    IllegalStateException("Renderer factory unavailable"),
+                )
+            }
+            return FakeEngine().also {
                 engines[tabId] = it
                 lastCreatedEngine = it
             }
+        }
 
         inner class FakeEngine : BrowserEngine {
             var destroyed = false
@@ -216,7 +259,10 @@ class BrowserTabManagerTest {
             override fun load(url: String) {
                 if (failNextLoad) {
                     failNextLoad = false
-                    throw IllegalStateException("Simulated renderer startup failure")
+                    throw BrowserEngineException(
+                        "Simulated renderer startup failure",
+                        IllegalStateException("Renderer startup failed"),
+                    )
                 }
                 lastLoadedUrl = url
             }

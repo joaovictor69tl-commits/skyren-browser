@@ -1,8 +1,11 @@
 package com.skyren.browser.core.tabs
 
 import com.skyren.browser.core.engine.BrowserEngine
+import com.skyren.browser.core.engine.BrowserEngineException
 import com.skyren.browser.core.engine.BrowserEngineFactory
 import java.util.UUID
+import java.util.logging.Level
+import java.util.logging.Logger
 
 /** Metadata only: renderer state, cookies, cache and page contents are not serialized. */
 data class BrowserTabSnapshot(
@@ -55,7 +58,8 @@ class BrowserTabManager(
         tabs[tab.id] = tab
         try {
             activate(tab.id)
-        } catch (failure: RuntimeException) {
+        } catch (failure: BrowserEngineException) {
+            logger.log(Level.WARNING, "Browser engine failed while opening tab ${tab.id}; rolling back.", failure)
             tabs.remove(tab.id)
             persist()
             throw failure
@@ -77,9 +81,9 @@ class BrowserTabManager(
         val engine = engineFactory.create(tabId)
         try {
             engine.load(tab.url)
-        } catch (failure: RuntimeException) {
-            runCatching { engine.stopLoading() }
-            runCatching { engine.destroy() }
+        } catch (failure: BrowserEngineException) {
+            logger.log(Level.WARNING, "Browser engine failed while loading tab $tabId; disposing renderer.", failure)
+            disposeFailedEngine(engine, tabId)
             throw failure
         }
         liveEngines[tabId] = engine
@@ -130,6 +134,22 @@ class BrowserTabManager(
         }
     }
 
+    private fun disposeFailedEngine(
+        engine: BrowserEngine,
+        tabId: String,
+    ) {
+        try {
+            engine.stopLoading()
+        } catch (cleanupFailure: BrowserEngineException) {
+            logger.log(Level.WARNING, "Unable to stop failed renderer for tab $tabId.", cleanupFailure)
+        }
+        try {
+            engine.destroy()
+        } catch (cleanupFailure: BrowserEngineException) {
+            logger.log(Level.WARNING, "Unable to destroy failed renderer for tab $tabId.", cleanupFailure)
+        }
+    }
+
     private fun touch(
         tabId: String,
         engine: BrowserEngine,
@@ -146,6 +166,8 @@ class BrowserTabManager(
     }
 
     companion object {
+        private val logger = Logger.getLogger(BrowserTabManager::class.java.name)
+
         const val DEFAULT_MAX_LIVE_ENGINES = 3
     }
 }
