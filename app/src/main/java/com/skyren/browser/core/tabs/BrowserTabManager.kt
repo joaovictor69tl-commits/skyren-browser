@@ -104,10 +104,7 @@ class BrowserTabManager(
 
     fun closeTab(tabId: String) {
         require(tabs.containsKey(tabId)) { "Unknown tab: $tabId" }
-        liveEngines.remove(tabId)?.let { engine ->
-            engine.stopLoading()
-            engine.destroy()
-        }
+        liveEngines.remove(tabId)?.let { engine -> disposeEngine(engine, tabId) }
         tabs.remove(tabId)
         if (activeTabId == tabId) {
             activeTabId = tabs.keys.lastOrNull()
@@ -118,35 +115,38 @@ class BrowserTabManager(
 
     /** Destroys renderers while retaining normal-tab metadata for process recreation. */
     fun releaseEngines() {
-        liveEngines.values.forEach { engine ->
-            engine.stopLoading()
-            engine.destroy()
-        }
+        val enginesToRelease = liveEngines.toMap()
         liveEngines.clear()
+        enginesToRelease.forEach { (tabId, engine) -> disposeEngine(engine, tabId) }
     }
 
     private fun evictIfNeeded() {
         if (liveEngines.size < maxLiveEngines) return
         val victimId = liveEngines.keys.firstOrNull { it != activeTabId } ?: liveEngines.keys.first()
-        liveEngines.remove(victimId)?.let { engine ->
-            engine.stopLoading()
-            engine.destroy()
-        }
+        liveEngines.remove(victimId)?.let { engine -> disposeEngine(engine, victimId) }
     }
 
     private fun disposeFailedEngine(
         engine: BrowserEngine,
         tabId: String,
     ) {
+        disposeEngine(engine, tabId)
+    }
+
+    /** Attempts both cleanup operations so one platform failure cannot leak the renderer. */
+    private fun disposeEngine(
+        engine: BrowserEngine,
+        tabId: String,
+    ) {
         try {
             engine.stopLoading()
         } catch (cleanupFailure: BrowserEngineException) {
-            logger.log(Level.WARNING, "Unable to stop failed renderer for tab $tabId.", cleanupFailure)
+            logger.log(Level.WARNING, "Unable to stop renderer for tab $tabId.", cleanupFailure)
         }
         try {
             engine.destroy()
         } catch (cleanupFailure: BrowserEngineException) {
-            logger.log(Level.WARNING, "Unable to destroy failed renderer for tab $tabId.", cleanupFailure)
+            logger.log(Level.WARNING, "Unable to destroy renderer for tab $tabId.", cleanupFailure)
         }
     }
 
