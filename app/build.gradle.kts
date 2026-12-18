@@ -27,18 +27,18 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
-    }
-
     lint {
         abortOnError = true
         warningsAsErrors = true
         checkReleaseBuilds = true
         // Advisory dependency/toolchain update checks are reviewed separately from build correctness gates.
         disable += setOf("AndroidGradlePluginVersion", "GradleDependency")
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
