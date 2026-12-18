@@ -30,8 +30,7 @@ class SharedPreferencesTabSessionStore(
         }
     }
 
-    override fun readActiveTabId(): String? =
-        preferences.getString(KEY_ACTIVE_TAB_ID, null)
+    override fun readActiveTabId(): String? = preferences.getString(KEY_ACTIVE_TAB_ID, null)
 
     override fun write(
         tabs: List<BrowserTabSnapshot>,
