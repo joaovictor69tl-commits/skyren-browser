@@ -46,7 +46,10 @@ class BrowserTabManager(
 
     fun liveEngineCount(): Int = liveEngines.size
 
-    fun openTab(url: String, isIncognito: Boolean = false): BrowserTabSnapshot {
+    fun openTab(
+        url: String,
+        isIncognito: Boolean = false,
+    ): BrowserTabSnapshot {
         require(url.isNotBlank()) { "A tab URL cannot be blank" }
         val tab = BrowserTabSnapshot(id = idGenerator(), url = url, isIncognito = isIncognito)
         tabs[tab.id] = tab
@@ -73,7 +76,11 @@ class BrowserTabManager(
         return engine
     }
 
-    fun updatePage(tabId: String, url: String, title: String) {
+    fun updatePage(
+        tabId: String,
+        url: String,
+        title: String,
+    ) {
         val current = requireNotNull(tabs[tabId]) { "Unknown tab: $tabId" }
         tabs[tabId] = current.copy(url = url, title = title)
         persist()
@@ -111,7 +118,10 @@ class BrowserTabManager(
         }
     }
 
-    private fun touch(tabId: String, engine: BrowserEngine) {
+    private fun touch(
+        tabId: String,
+        engine: BrowserEngine,
+    ) {
         liveEngines.remove(tabId)
         liveEngines[tabId] = engine
     }
