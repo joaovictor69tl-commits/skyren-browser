@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -287,8 +288,8 @@ private fun SkyrenBrowserScreen(
     onSelectTab: (String) -> Unit,
     onCloseTab: (String) -> Unit,
 ) {
-    var searchEngine by mutableStateOf(SearchEngine.GOOGLE)
-    var searchMenuExpanded by mutableStateOf(false)
+    var searchEngine by remember { mutableStateOf(SearchEngine.GOOGLE) }
+    var searchMenuExpanded by remember { mutableStateOf(false) }
 
     BackHandler(enabled = canGoBack) { onBack() }
 
