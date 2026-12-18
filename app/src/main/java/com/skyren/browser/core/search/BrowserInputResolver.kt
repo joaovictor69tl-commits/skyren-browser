@@ -4,15 +4,21 @@ import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
-enum class SearchEngine(val searchEndpoint: String) {
+enum class SearchEngine(
+    val searchEndpoint: String,
+) {
     GOOGLE("https://www.google.com/search?q="),
     DUCKDUCKGO("https://duckduckgo.com/?q="),
 }
 
 sealed interface BrowserInputResult {
-    data class Navigate(val url: String) : BrowserInputResult
+    data class Navigate(
+        val url: String,
+    ) : BrowserInputResult
 
-    data class Search(val url: String) : BrowserInputResult
+    data class Search(
+        val url: String,
+    ) : BrowserInputResult
 
     data class Invalid(
         val reason: String,
