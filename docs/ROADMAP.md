@@ -2,9 +2,8 @@
 
 ## Current milestone status
 - [x] Stage 0 — repository inspection, architecture decisions and engineering baseline
-- [x] Stage 1 — CI hardening, static analysis, unit tests and debug assembly (all four jobs green on commit `4169561`)
+- [x] Stage 1 — CI hardening, static analysis, unit tests and debug assembly (all four jobs green on commit `822901b106c1104b7085391ffafcfa3de53dc52b`)
 - [ ] Stage 2 — browser engine contract, tab manager, session metadata and lifecycle/recovery tests
-
 
 ## Phase 0 — Foundation
 - [x] Initial Android project structure
