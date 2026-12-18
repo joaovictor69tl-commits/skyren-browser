@@ -53,16 +53,21 @@ class BrowserTabManager(
         require(url.isNotBlank()) { "A tab URL cannot be blank" }
         val tab = BrowserTabSnapshot(id = idGenerator(), url = url, isIncognito = isIncognito)
         tabs[tab.id] = tab
-        activate(tab.id)
-        persist()
+        try {
+            activate(tab.id)
+        } catch (failure: Exception) {
+            tabs.remove(tab.id)
+            persist()
+            throw failure
+        }
         return tab
     }
 
     fun activate(tabId: String): BrowserEngine {
         val tab = requireNotNull(tabs[tabId]) { "Unknown tab: $tabId" }
-        activeTabId = tabId
         val existing = liveEngines[tabId]
         if (existing != null) {
+            activeTabId = tabId
             touch(tabId, existing)
             persist()
             return existing
@@ -70,8 +75,15 @@ class BrowserTabManager(
 
         evictIfNeeded()
         val engine = engineFactory.create(tabId)
+        try {
+            engine.load(tab.url)
+        } catch (failure: Exception) {
+            runCatching { engine.stopLoading() }
+            runCatching { engine.destroy() }
+            throw failure
+        }
         liveEngines[tabId] = engine
-        engine.load(tab.url)
+        activeTabId = tabId
         persist()
         return engine
     }

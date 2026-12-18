@@ -4,6 +4,7 @@ import com.skyren.browser.core.engine.BrowserEngine
 import com.skyren.browser.core.engine.BrowserEngineFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,6 +38,60 @@ class BrowserTabManagerTest {
     }
 
     @Test
+    fun leastRecentlyUsedBackgroundEngineIsEvictedFirst() {
+        val factory = RecordingFactory()
+        val manager = manager(factory, MemorySessionStore(), maxLive = 2)
+        val first = manager.openTab("https://one.example")
+        val second = manager.openTab("https://two.example")
+        manager.activate(first.id)
+
+        manager.openTab("https://three.example")
+
+        assertFalse(factory.engines[first.id]?.destroyed == true)
+        assertTrue(factory.engines[second.id]?.destroyed == true)
+        assertEquals(2, manager.liveEngineCount())
+    }
+
+    @Test
+    fun releasedEnginesCanBeRecreatedFromPersistedMetadata() {
+        val factory = RecordingFactory()
+        val store = MemorySessionStore()
+        val manager = manager(factory, store)
+        val tab = manager.openTab("https://restore.example")
+        val originalEngine = factory.engines[tab.id]
+
+        manager.releaseEngines()
+
+        assertTrue(originalEngine?.destroyed == true)
+        assertEquals(0, manager.liveEngineCount())
+        assertEquals(tab.id, manager.activeId())
+
+        val recreatedEngine = manager.activate(tab.id)
+
+        assertNotSame(originalEngine, recreatedEngine)
+        assertEquals("https://restore.example", factory.lastLoadedUrl)
+        assertEquals(1, manager.liveEngineCount())
+    }
+
+    @Test
+    fun failedNewTabLoadRollsBackTabAndActiveSelection() {
+        val factory = RecordingFactory()
+        val store = MemorySessionStore()
+        val manager = manager(factory, store)
+        val first = manager.openTab("https://one.example")
+        factory.failNextLoad = true
+
+        val failure = runCatching { manager.openTab("https://broken.example") }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertEquals(listOf(first.id), manager.snapshots().map { it.id })
+        assertEquals(first.id, manager.activeId())
+        assertEquals(listOf(first.id), store.savedTabs.map { it.id })
+        assertEquals(1, manager.liveEngineCount())
+        assertTrue(factory.lastCreatedEngine?.destroyed == true)
+    }
+
+    @Test
     fun incognitoTabsAreNeverWrittenToSessionStore() {
         val store = MemorySessionStore()
         val manager = manager(RecordingFactory(), store)
@@ -44,6 +99,23 @@ class BrowserTabManagerTest {
 
         assertTrue(store.savedTabs.isEmpty())
         assertNull(store.savedActiveTabId)
+    }
+
+    @Test
+    fun incognitoActivationDoesNotPersistPrivateActiveId() {
+        val store = MemorySessionStore()
+        val manager = manager(RecordingFactory(), store)
+        val normal = manager.openTab("https://normal.example")
+        val privateTab = manager.openTab("https://private.example", isIncognito = true)
+
+        assertEquals(privateTab.id, manager.activeId())
+        assertEquals(listOf(normal.id), store.savedTabs.map { it.id })
+        assertNull(store.savedActiveTabId)
+
+        manager.closeTab(privateTab.id)
+
+        assertEquals(normal.id, manager.activeId())
+        assertEquals(normal.id, store.savedActiveTabId)
     }
 
     @Test
@@ -86,6 +158,19 @@ class BrowserTabManagerTest {
         assertNull(manager.snapshots().firstOrNull { it.id == second.id })
     }
 
+    @Test
+    fun closingInactiveTabDoesNotChangeActiveTab() {
+        val manager = manager(RecordingFactory(), MemorySessionStore())
+        val first = manager.openTab("https://one.example")
+        val second = manager.openTab("https://two.example")
+
+        manager.closeTab(first.id)
+
+        assertEquals(second.id, manager.activeId())
+        assertEquals(listOf(second.id), manager.snapshots().map { it.id })
+        assertEquals(1, manager.liveEngineCount())
+    }
+
     private fun manager(
         factory: RecordingFactory,
         store: MemorySessionStore,
@@ -116,13 +201,23 @@ class BrowserTabManagerTest {
         val engines = mutableMapOf<String, FakeEngine>()
         var nextId = 1
         var lastLoadedUrl: String? = null
+        var failNextLoad = false
+        var lastCreatedEngine: FakeEngine? = null
 
-        override fun create(tabId: String): BrowserEngine = FakeEngine().also { engines[tabId] = it }
+        override fun create(tabId: String): BrowserEngine =
+            FakeEngine().also {
+                engines[tabId] = it
+                lastCreatedEngine = it
+            }
 
         inner class FakeEngine : BrowserEngine {
             var destroyed = false
 
             override fun load(url: String) {
+                if (failNextLoad) {
+                    failNextLoad = false
+                    throw IllegalStateException("Simulated renderer startup failure")
+                }
                 lastLoadedUrl = url
             }
 
