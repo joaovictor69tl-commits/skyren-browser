@@ -6,12 +6,14 @@ import java.nio.charset.StandardCharsets
 
 enum class SearchEngine(val searchEndpoint: String) {
     GOOGLE("https://www.google.com/search?q="),
-    DUCKDUCKGO("https://duckduckgo.com/?q=")
+    DUCKDUCKGO("https://duckduckgo.com/?q="),
 }
 
 sealed interface BrowserInputResult {
     data class Navigate(val url: String) : BrowserInputResult
+
     data class Search(val url: String) : BrowserInputResult
+
     data class Invalid(val reason: String) : BrowserInputResult
 }
 
@@ -23,12 +25,19 @@ sealed interface BrowserInputResult {
  */
 object BrowserInputResolver {
     private val explicitScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
-    private val blockedScheme = Regex("^(javascript|data|file|content|intent|mailto|tel):", RegexOption.IGNORE_CASE)
-    private val domainLike = Regex("^(localhost|(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}|\\d{1,3}(?:\\.\\d{1,3}){3})(?::\\d{1,5})?(?:[/?#].*)?$")
+    private val blockedScheme = Regex(
+        "^(javascript|data|file|content|intent|mailto|tel):",
+        RegexOption.IGNORE_CASE,
+    )
+    private val domainLike = Regex(
+        "^(localhost|(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}|\\d{1,3}(?:\\.\\d{1,3}){3})(?::\\d{1,5})?(?:[/?#].*)?$",
+    )
 
     fun resolve(input: String, engine: SearchEngine): BrowserInputResult {
         val value = input.trim()
-        if (value.isEmpty()) return BrowserInputResult.Invalid("Digite um endereço ou termo de pesquisa.")
+        if (value.isEmpty()) {
+            return BrowserInputResult.Invalid("Digite um endereço ou termo de pesquisa.")
+        }
         if (value.any { it.isISOControl() }) {
             return BrowserInputResult.Invalid("O texto contém caracteres inválidos.")
         }
@@ -43,7 +52,9 @@ object BrowserInputResolver {
         }
 
         if (explicitScheme.containsMatchIn(value) || blockedScheme.containsMatchIn(value)) {
-            return BrowserInputResult.Invalid("Por segurança, somente endereços HTTP e HTTPS são aceitos.")
+            return BrowserInputResult.Invalid(
+                "Por segurança, somente endereços HTTP e HTTPS são aceitos.",
+            )
         }
 
         val encoded = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
