@@ -117,9 +117,8 @@ class BrowserTabManagerTest {
         var nextId = 1
         var lastLoadedUrl: String? = null
 
-        override fun create(tabId: String): BrowserEngine {
-            return FakeEngine().also { engines[tabId] = it }
-        }
+        override fun create(tabId: String): BrowserEngine =
+            FakeEngine().also { engines[tabId] = it }
 
         inner class FakeEngine : BrowserEngine {
             var destroyed = false
