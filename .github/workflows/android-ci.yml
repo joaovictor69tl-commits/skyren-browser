@@ -41,6 +41,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
+      - name: Format Kotlin sources
+        run: ./gradlew --no-daemon ktlintFormat
       - name: Run all static analysis checks
         run: ./gradlew --no-daemon --continue ktlintCheck detekt lintDebug
       - name: Upload static analysis reports

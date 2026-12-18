@@ -2,6 +2,7 @@ package com.skyren.browser.core.engine
 
 import android.annotation.SuppressLint
 import android.net.http.SslError
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.DownloadListener
 import android.webkit.RenderProcessGoneDetail
@@ -13,12 +14,17 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.ProfileStore
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 
 /** UI-thread-only WebView adapter owned by exactly one browser tab. */
 @SuppressLint("SetJavaScriptEnabled")
 class AndroidWebViewEngine(
     context: android.content.Context,
     private val callbacks: Callbacks,
+    private val isIncognito: Boolean = false,
+    tabId: String,
 ) : BrowserEngine {
     interface Callbacks {
         fun onPageStarted(url: String)
@@ -42,10 +48,23 @@ class AndroidWebViewEngine(
         )
     }
 
+    private val profileName = if (isIncognito) "skyren_incognito_" + tabId else null
     val webView = WebView(context)
 
     init {
+        if (profileName != null) {
+            val supportsProfiles = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+            val supportsCleanup = WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)
+            if (!supportsProfiles || !supportsCleanup) {
+                throw BrowserEngineException("Este WebView não oferece suporte completo ao modo anônimo.")
+            }
+            WebViewCompat.setProfile(webView, profileName)
+            webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        }
         webView.settings.apply {
+            saveFormData = !isIncognito
+            cacheMode = if (isIncognito) WebSettings.LOAD_NO_CACHE else WebSettings.LOAD_DEFAULT
+
             javaScriptEnabled = true
             domStorageEnabled = true
             loadsImagesAutomatically = true
@@ -197,6 +216,7 @@ class AndroidWebViewEngine(
             webView.setOnLongClickListener(null)
             webView.webViewClient = WebViewClient()
             webView.stopLoading()
+            webView.clearFormData()
             webView.destroy()
         }
 

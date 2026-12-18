@@ -78,7 +78,7 @@ class BrowserTabManager(
         }
 
         evictIfNeeded()
-        val engine = engineFactory.create(tabId)
+        val engine = engineFactory.create(tabId, tab.isIncognito)
         try {
             engine.load(tab.url)
         } catch (failure: BrowserEngineException) {

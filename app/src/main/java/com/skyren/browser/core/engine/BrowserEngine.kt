@@ -38,5 +38,5 @@ interface BrowserEngine {
 /** Creates a fresh engine instance for a tab; destroyed instances must never be reused. */
 fun interface BrowserEngineFactory {
     @Throws(BrowserEngineException::class)
-    fun create(tabId: String): BrowserEngine
+    fun create(tabId: String, isIncognito: Boolean): BrowserEngine
 }
