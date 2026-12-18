@@ -40,7 +40,7 @@ object BrowserInputResolver {
         )
     private val domainLike =
         Regex(
-            "^(localhost|(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}|\\d{1,3}(?:\\.\\d{1,3}){3})(?::\\d{1,5})?(?:[/?#].*)?$",
+            """^(localhost|(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}|\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?(?:[/?#].*)?$""",
         )
 
     fun resolve(
@@ -77,15 +77,7 @@ object BrowserInputResolver {
     private fun validateHttpUrl(value: String): BrowserInputResult =
         try {
             val uri = URI(value)
-            val scheme = uri.scheme?.lowercase()
-            val host = uri.host
-            val validPort = uri.port == -1 || uri.port in 1..65535
-            if (
-                scheme !in setOf("http", "https") ||
-                host.isNullOrBlank() ||
-                uri.rawUserInfo != null ||
-                !validPort
-            ) {
+            if (!hasValidHttpComponents(uri)) {
                 BrowserInputResult.Invalid("Esse endereço não é válido.")
             } else {
                 BrowserInputResult.Navigate(uri.toASCIIString())
@@ -93,4 +85,18 @@ object BrowserInputResolver {
         } catch (_: Exception) {
             BrowserInputResult.Invalid("Não foi possível interpretar esse endereço.")
         }
+
+    private fun hasValidHttpComponents(uri: URI): Boolean {
+        val scheme = uri.scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") {
+            return false
+        }
+        if (uri.host.isNullOrBlank()) {
+            return false
+        }
+        if (uri.rawUserInfo != null) {
+            return false
+        }
+        return uri.port == -1 || uri.port in 1..65535
+    }
 }
