@@ -1,18 +1,24 @@
 # SKYREN Browser — Roadmap
 
+## Current milestone status
+- [x] Stage 0 — repository inspection, architecture decisions and engineering baseline
+- [x] Stage 1 — CI hardening, static analysis, unit tests and debug assembly (all four jobs green on commit `4169561`)
+- [ ] Stage 2 — browser engine contract, tab manager, session metadata and lifecycle/recovery tests
+
+
 ## Phase 0 — Foundation
 - [x] Initial Android project structure
 - [x] Kotlin, Compose and WebView baseline
 - [x] Architecture and engineering constraints documented
 - [x] Static review of starter code and initial issue register
 - [x] Research open-source browser architectures and official Android WebView guidance
-- [x] Add initial GitHub Actions build/test/lint workflow (first execution still unverified)
-- [ ] Generate Gradle wrapper and verify a clean reproducible build
-- [ ] Resolve all build, lint and test findings
+- [x] Add GitHub Actions build/test/lint workflow and verify all gated jobs
+- [x] Generate Gradle wrapper and verify a clean reproducible build
+- [x] Resolve all Stage 1 build, lint and unit-test findings
 - [ ] Run on emulator and physical device
 
 ## Phase 1 — Core browser
-- [x] Initial address/search resolver with Google and DuckDuckGo selection (unit tests added; Android CI still pending)
+- [x] Initial address/search resolver with Google and DuckDuckGo selection (9 unit tests; CI passed)
 - [x] Initial back/forward/refresh controls and loading/error feedback
 - [x] Initial WebView lifecycle cleanup and restrictive navigation settings
 - [ ] Full browser navigation correctness, renderer recovery and lifecycle test coverage
