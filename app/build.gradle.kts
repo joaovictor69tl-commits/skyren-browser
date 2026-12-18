@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.skyren.browser"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.skyren.browser"
