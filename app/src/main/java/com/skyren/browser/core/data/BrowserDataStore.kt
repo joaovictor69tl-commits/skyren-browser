@@ -56,7 +56,10 @@ class BrowserDataStore(
         }
     }
 
-    private fun writeEntries(key: String, entries: List<BrowserEntry>) {
+    private fun writeEntries(
+        key: String,
+        entries: List<BrowserEntry>,
+    ) {
         val array = JSONArray()
         entries.forEach { entry ->
             val item = JSONObject()
