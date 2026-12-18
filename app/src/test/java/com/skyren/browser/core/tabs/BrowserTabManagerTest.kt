@@ -75,6 +75,26 @@ class BrowserTabManagerTest {
     }
 
     @Test
+    fun forgottenRendererCanBeRecreatedWithoutLosingTabMetadata() {
+        val factory = RecordingFactory()
+        val manager = manager(factory, MemorySessionStore())
+        val tab = manager.openTab("https://renderer-gone.example")
+        val originalEngine = factory.engines[tab.id]
+
+        manager.forgetRenderer(tab.id)
+
+        assertEquals(0, manager.liveEngineCount())
+        assertEquals(tab.id, manager.activeId())
+        assertEquals("https://renderer-gone.example", manager.snapshots().single().url)
+
+        val recreatedEngine = manager.activate(tab.id)
+
+        assertNotSame(originalEngine, recreatedEngine)
+        assertEquals(1, manager.liveEngineCount())
+        assertEquals("https://renderer-gone.example", factory.lastLoadedUrl)
+    }
+
+    @Test
     fun failedNewTabLoadRollsBackTabAndActiveSelection() {
         val factory = RecordingFactory()
         val store = MemorySessionStore()
