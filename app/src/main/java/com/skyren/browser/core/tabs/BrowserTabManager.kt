@@ -14,6 +14,7 @@ data class BrowserTabSnapshot(
 
 interface TabSessionStore {
     fun read(): List<BrowserTabSnapshot>
+    fun readActiveTabId(): String? = null
     fun write(tabs: List<BrowserTabSnapshot>, activeTabId: String?)
 }
 
@@ -31,6 +32,7 @@ class BrowserTabManager(
     init {
         require(maxLiveEngines > 0) { "maxLiveEngines must be positive" }
         sessionStore.read().filterNot { it.isIncognito }.forEach { tabs[it.id] = it }
+        activeTabId = sessionStore.readActiveTabId()?.takeIf(tabs::containsKey)
     }
 
     fun snapshots(): List<BrowserTabSnapshot> = tabs.values.toList()
