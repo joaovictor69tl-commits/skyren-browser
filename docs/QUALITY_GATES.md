@@ -59,7 +59,7 @@ These gates apply to every feature. A feature is not considered complete because
 
 The foundation branch contains the initial browser hardening slice: URL/search resolution, Google and DuckDuckGo selection, navigation progress/error feedback, renderer recovery, TLS-error cancellation, restrictive WebView defaults and manifest privacy defaults.
 
-The Android build uses minSdk 26, compileSdk 37.2 and targetSdk 36. Toolchain pins are AGP 9.5.3, Kotlin 2.5.0, Compose BOM 2026.12.00, Gradle 9.9.4 and JDK 17. The Gradle 9.9.4 binary distribution is pinned to the official SHA-256 published at https://gradle.org/release-checksums/. Static analysis uses ktlint Gradle plugin 15.0.1 and Detekt 2.0.0-alpha.8. Detekt 2 remains an alpha dependency; its adoption is documented as a tooling risk and must be revisited when a compatible stable release is available.
+The Android build uses minSdk 26, compileSdk 37.2 and targetSdk 36. Toolchain pins are AGP 9.5.3, Kotlin 2.4.21, Compose BOM 2026.12.00, Gradle 9.9.4 and JDK 17. The Gradle 9.9.4 binary distribution is pinned to the official SHA-256 published at https://gradle.org/release-checksums/. Static analysis uses ktlint Gradle plugin 15.0.1 and Detekt 2.0.0-alpha.7. Detekt 2 remains an alpha dependency; its adoption is documented as a tooling risk and must be revisited when a compatible stable release is available.
 
 The CI workflow has four gated jobs: wrapper validation; static analysis and unit tests after wrapper validation; assembleDebug after all three preceding jobs succeed. It uses current GitHub Actions major versions and uploads the debug APK only as an internal CI artifact plus reports, with 14-day retention. This artifact is not a user release.
 
