@@ -5,7 +5,6 @@ import android.net.http.SslError
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
-import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -132,15 +131,8 @@ class AndroidWebViewEngine(
         )
         webView.setOnLongClickListener {
             val hit = webView.hitTestResult
-            val imageOrVideo =
-                hit.type == WebView.HitTestResult.IMAGE_TYPE ||
-                    hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE ||
-                    hit.type == WebView.HitTestResult.VIDEO_TYPE ||
-                    hit.type == WebView.HitTestResult.SRC_VIDEO_ANCHOR_TYPE
             val mediaUrl = hit.extra
-            if (imageOrVideo && !mediaUrl.isNullOrBlank() &&
-                (mediaUrl.startsWith("https://") || mediaUrl.startsWith("http://"))
-            ) {
+            if (isImageHitType(hit.type) && isHttpUrl(mediaUrl)) {
                 callbacks.onDownloadRequested(
                     mediaUrl,
                     webView.settings.userAgentString,
@@ -162,6 +154,13 @@ class AndroidWebViewEngine(
                 }
             }
     }
+
+    private fun isImageHitType(type: Int): Boolean =
+        type == WebView.HitTestResult.IMAGE_TYPE ||
+            type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
+
+    private fun isHttpUrl(url: String?): Boolean =
+        url?.startsWith("https://") == true || url?.startsWith("http://") == true
 
     override fun load(url: String) = safely("load") { webView.loadUrl(url) }
 
