@@ -8,12 +8,12 @@ plugins {
 
 android {
     namespace = "com.skyren.browser"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.skyren.browser"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
     }
@@ -36,7 +36,7 @@ android {
         warningsAsErrors = true
         checkReleaseBuilds = true
         // These checks conflict with the explicit targetSdk 35 and the pinned, tested dependency toolchain.
-        disable += setOf("OldTargetApi", "AndroidGradlePluginVersion", "GradleDependency")
+        disable += setOf("AndroidGradlePluginVersion", "GradleDependency")
     }
 }
 
