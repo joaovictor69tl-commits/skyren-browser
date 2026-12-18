@@ -59,11 +59,10 @@ class BrowserDataStore(
     private fun writeEntries(key: String, entries: List<BrowserEntry>) {
         val array = JSONArray()
         entries.forEach { entry ->
-            array.put(
-                JSONObject()
-                    .put("url", entry.url)
-                    .put("title", entry.title),
-            )
+            val item = JSONObject()
+            item.put("url", entry.url)
+            item.put("title", entry.title)
+            array.put(item)
         }
         preferences.edit { putString(key, array.toString()) }
     }
