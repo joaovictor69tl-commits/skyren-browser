@@ -1,6 +1,7 @@
 package com.skyren.browser.core.data
 
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -34,7 +35,7 @@ class BrowserDataStore(
     }
 
     fun clearHistory() {
-        preferences.edit().remove(KEY_HISTORY).apply()
+        preferences.edit { remove(KEY_HISTORY) }
     }
 
     private fun readEntries(key: String): List<BrowserEntry> {
@@ -64,7 +65,7 @@ class BrowserDataStore(
                     .put("title", entry.title),
             )
         }
-        preferences.edit().putString(key, array.toString()).apply()
+        preferences.edit { putString(key, array.toString()) }
     }
 
     companion object {
