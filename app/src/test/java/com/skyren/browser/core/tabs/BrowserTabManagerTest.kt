@@ -68,6 +68,7 @@ class BrowserTabManagerTest {
         manager.closeTab(second.id)
 
         assertEquals(first.id, manager.activeId())
+        assertEquals(1, manager.liveEngineCount())
         assertNull(manager.snapshots().firstOrNull { it.id == second.id })
     }
 
