@@ -22,8 +22,11 @@ class AndroidWebViewEngine(
     interface Callbacks {
         fun onPageStarted(url: String)
         fun onPageFinished(url: String, title: String)
+
         fun onProgress(progress: Int)
+
         fun onMainFrameError(message: String)
+
         fun onRendererGone()
     }
 
@@ -50,20 +53,34 @@ class AndroidWebViewEngine(
                 return scheme != "http" && scheme != "https"
             }
 
-            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+            override fun onPageStarted(
+                view: WebView,
+                url: String,
+                favicon: android.graphics.Bitmap?,
+            ) {
                 callbacks.onPageStarted(url)
             }
 
-            override fun onPageFinished(view: WebView, url: String) {
+            override fun onPageFinished(
+                view: WebView,
+                url: String,
+            ) {
                 callbacks.onPageFinished(url, view.title.orEmpty())
             }
 
-            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+            override fun onReceivedSslError(
+                view: WebView,
+                handler: SslErrorHandler,
+                error: SslError,
+            ) {
                 handler.cancel()
                 callbacks.onMainFrameError("A conexão segura falhou. O SKYREN bloqueou esta página.")
             }
 
-            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            override fun onRenderProcessGone(
+                view: WebView,
+                detail: RenderProcessGoneDetail,
+            ): Boolean {
                 (view.parent as? ViewGroup)?.removeView(view)
                 view.destroy()
                 callbacks.onRendererGone()
@@ -80,7 +97,11 @@ class AndroidWebViewEngine(
                 }
             }
 
-            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError,
+            ) {
                 if (request.isForMainFrame) {
                     callbacks.onMainFrameError(
                         "Não foi possível carregar esta página. Verifique sua conexão e tente novamente.",
@@ -89,7 +110,10 @@ class AndroidWebViewEngine(
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView, newProgress: Int) {
+            override fun onProgressChanged(
+                view: WebView,
+                newProgress: Int,
+            ) {
                 callbacks.onProgress(newProgress)
             }
         }
@@ -97,7 +121,8 @@ class AndroidWebViewEngine(
 
     override fun load(url: String) = safely("load") { webView.loadUrl(url) }
 
-    override fun goBack(): Boolean = safely("go back") {
+    override fun goBack(): Boolean =
+        safely("go back") {
         if (webView.canGoBack()) {
             webView.goBack()
             true
@@ -106,7 +131,8 @@ class AndroidWebViewEngine(
         }
     }
 
-    override fun goForward(): Boolean = safely("go forward") {
+    override fun goForward(): Boolean =
+        safely("go forward") {
         if (webView.canGoForward()) {
             webView.goForward()
             true
@@ -119,7 +145,8 @@ class AndroidWebViewEngine(
 
     override fun stopLoading() = safely("stop loading") { webView.stopLoading() }
 
-    override fun destroy() = safely("destroy") {
+    override fun destroy() =
+        safely("destroy") {
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.webChromeClient = null
         webView.webViewClient = WebViewClient()
@@ -127,7 +154,10 @@ class AndroidWebViewEngine(
         webView.destroy()
     }
 
-    private inline fun <T> safely(operation: String, block: () -> T): T =
+    private inline fun <T> safely(
+        operation: String,
+        block: () -> T,
+    ): T =
         try {
             block()
         } catch (failure: IllegalStateException) {
