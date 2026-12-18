@@ -132,7 +132,7 @@ class AndroidWebViewEngine(
         webView.setOnLongClickListener {
             val hit = webView.hitTestResult
             val mediaUrl = hit.extra
-            if (isImageHitType(hit.type) && isHttpUrl(mediaUrl)) {
+            if (mediaUrl != null && isImageHitType(hit.type) && isHttpUrl(mediaUrl)) {
                 callbacks.onDownloadRequested(
                     mediaUrl,
                     webView.settings.userAgentString,

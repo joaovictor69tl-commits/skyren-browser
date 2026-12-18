@@ -370,7 +370,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Suppress("FunctionNaming", "CyclomaticComplexMethod", "ktlint:standard:function-naming")
 @Composable
 private fun SkyrenBrowserScreen(
     tabs: List<BrowserTabSnapshot>,
@@ -575,48 +574,16 @@ private fun SkyrenBrowserScreen(
             }
         }
         if (savedList != null) {
-            val entries = if (savedList == "Favoritos") bookmarks else history
-            AlertDialog(
-                onDismissRequest = { savedList = null },
-                title = { Text(savedList.orEmpty()) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (entries.isEmpty()) {
-                            Text(if (savedList == "Favoritos") "Nenhum favorito salvo." else "Histórico vazio.")
-                        } else {
-                            entries.take(30).forEach { entry ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    TextButton(
-                                        modifier = Modifier.weight(1f),
-                                        onClick = {
-                                            onOpenSavedEntry(entry)
-                                            savedList = null
-                                        },
-                                    ) {
-                                        Column {
-                                            Text(entry.title.ifBlank { entry.url }, maxLines = 1)
-                                            Text(entry.url, maxLines = 1, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    }
-                                    if (savedList == "Favoritos") {
-                                        IconButton(onClick = { onRemoveBookmark(entry.url) }) {
-                                            Icon(
-                                                Icons.Default.DeleteOutline,
-                                                contentDescription = "Remover favorito",
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+            SavedEntriesDialog(
+                title = savedList.orEmpty(),
+                entries = if (savedList == "Favoritos") bookmarks else history,
+                isBookmarks = savedList == "Favoritos",
+                onDismiss = { savedList = null },
+                onOpenEntry = {
+                    onOpenSavedEntry(it)
+                    savedList = null
                 },
-                confirmButton = {
-                    TextButton(onClick = { savedList = null }) { Text("Fechar") }
-                },
+                onRemoveBookmark = onRemoveBookmark,
             )
         }
         Text(
@@ -626,4 +593,55 @@ private fun SkyrenBrowserScreen(
             maxLines = 1,
         )
     }
+}
+
+
+@Composable
+private fun SavedEntriesDialog(
+    title: String,
+    entries: List<BrowserEntry>,
+    isBookmarks: Boolean,
+    onDismiss: () -> Unit,
+    onOpenEntry: (BrowserEntry) -> Unit,
+    onRemoveBookmark: (String) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (entries.isEmpty()) {
+                    Text(if (isBookmarks) "Nenhum favorito salvo." else "Histórico vazio.")
+                } else {
+                    entries.take(30).forEach { entry ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TextButton(
+                                modifier = Modifier.weight(1f),
+                                onClick = { onOpenEntry(entry) },
+                            ) {
+                                Column {
+                                    Text(entry.title.ifBlank { entry.url }, maxLines = 1)
+                                    Text(entry.url, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            if (isBookmarks) {
+                                IconButton(onClick = { onRemoveBookmark(entry.url) }) {
+                                    Icon(
+                                        Icons.Default.DeleteOutline,
+                                        contentDescription = "Remover favorito",
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Fechar") }
+        },
+    )
 }
