@@ -81,15 +81,16 @@ class MainActivity : ComponentActivity() {
                     onSurface = Color(0xFFF4F4F5),
                 ),
             ) {
-                skyrenBrowserScreen()
+                SkyrenBrowserScreen()
             }
         }
     }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
+@Suppress("ktlint:standard:function-naming")
 @Composable
-private fun skyrenBrowserScreen() {
+private fun SkyrenBrowserScreen() {
     var address by remember { mutableStateOf("https://www.google.com") }
     var currentUrl by remember { mutableStateOf("https://www.google.com") }
     var webView by remember { mutableStateOf<WebView?>(null) }
