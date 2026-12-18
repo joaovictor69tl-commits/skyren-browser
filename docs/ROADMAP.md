@@ -12,8 +12,10 @@
 - [ ] Run on emulator and physical device
 
 ## Phase 1 — Core browser
-- [ ] Address bar with URL and search handling
-- [ ] Back, forward, refresh and loading state
+- [x] Initial address/search resolver with Google and DuckDuckGo selection (unit tests added; Android CI still pending)
+- [x] Initial back/forward/refresh controls and loading/error feedback
+- [x] Initial WebView lifecycle cleanup and restrictive navigation settings
+- [ ] Full browser navigation correctness, renderer recovery and lifecycle test coverage
 - [ ] Multiple tabs and tab switcher
 - [ ] Bookmarks and browsing history
 - [ ] Downloads and file handling
