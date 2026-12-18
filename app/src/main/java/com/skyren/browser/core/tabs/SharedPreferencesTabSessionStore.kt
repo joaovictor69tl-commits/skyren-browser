@@ -1,6 +1,7 @@
 package com.skyren.browser.core.tabs
 
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 /**
  * Persists only ordinary-tab metadata. It deliberately does not persist WebView state,
@@ -30,16 +31,17 @@ class SharedPreferencesTabSessionStore(
 
     override fun write(tabs: List<BrowserTabSnapshot>, activeTabId: String?) {
         val ordinaryTabs = tabs.filterNot { it.isIncognito }
-        val editor = preferences.edit().clear()
-        editor.putString(KEY_TAB_IDS, ordinaryTabs.joinToString(ENTRY_SEPARATOR) { it.id })
-        ordinaryTabs.forEach { tab ->
-            editor.putString(tabKey(tab.id, KEY_URL_SUFFIX), tab.url)
-            editor.putString(tabKey(tab.id, KEY_TITLE_SUFFIX), tab.title)
+        preferences.edit {
+            clear()
+            putString(KEY_TAB_IDS, ordinaryTabs.joinToString(ENTRY_SEPARATOR) { it.id })
+            ordinaryTabs.forEach { tab ->
+                putString(tabKey(tab.id, KEY_URL_SUFFIX), tab.url)
+                putString(tabKey(tab.id, KEY_TITLE_SUFFIX), tab.title)
+            }
+            if (activeTabId != null && ordinaryTabs.any { it.id == activeTabId }) {
+                putString(KEY_ACTIVE_TAB_ID, activeTabId)
+            }
         }
-        if (activeTabId != null && ordinaryTabs.any { it.id == activeTabId }) {
-            editor.putString(KEY_ACTIVE_TAB_ID, activeTabId)
-        }
-        editor.apply()
     }
 
     companion object {
