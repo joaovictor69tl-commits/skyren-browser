@@ -73,13 +73,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(
                 colorScheme =
-                darkColorScheme(
-                    primary = SkyrenAccent,
-                    background = SkyrenBackground,
-                    surface = Color(0xFF1B1B20),
-                    onBackground = Color(0xFFF4F4F5),
-                    onSurface = Color(0xFFF4F4F5),
-                ),
+                    darkColorScheme(
+                        primary = SkyrenAccent,
+                        background = SkyrenBackground,
+                        surface = Color(0xFF1B1B20),
+                        onBackground = Color(0xFFF4F4F5),
+                        onSurface = Color(0xFFF4F4F5),
+                    ),
             ) {
                 SkyrenBrowserScreen()
             }
@@ -150,8 +150,8 @@ private fun SkyrenBrowserScreen() {
         modifier =
             Modifier
                 .fillMaxSize()
-            .background(SkyrenBackground)
-            .padding(14.dp),
+                .background(SkyrenBackground)
+                .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
@@ -298,95 +298,95 @@ private fun SkyrenBrowserScreen() {
 
                             webViewClient =
                                 object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(
-                                    view: WebView,
-                                    request: WebResourceRequest,
-                                ): Boolean {
-                                    val scheme = request.url.scheme?.lowercase()
-                                    return scheme != "http" && scheme != "https"
-                                }
-
-                                override fun onPageStarted(
-                                    view: WebView,
-                                    url: String,
-                                    favicon: android.graphics.Bitmap?,
-                                ) {
-                                    isLoading = true
-                                    errorMessage = null
-                                    syncNavigationState(view)
-                                }
-
-                                override fun onPageFinished(
-                                    view: WebView,
-                                    url: String,
-                                ) {
-                                    currentUrl = url
-                                    address = url
-                                    isLoading = false
-                                    syncNavigationState(view)
-                                }
-
-                                override fun onReceivedSslError(
-                                    view: WebView,
-                                    handler: SslErrorHandler,
-                                    error: SslError,
-                                ) {
-                                    handler.cancel()
-                                    isLoading = false
-                                    errorMessage =
-                                        "A conexão segura falhou. O SKYREN bloqueou esta página."
-                                }
-
-                                override fun onRenderProcessGone(
-                                    view: WebView,
-                                    detail: RenderProcessGoneDetail,
-                                ): Boolean {
-                                    isLoading = false
-                                    canGoBack = false
-                                    canGoForward = false
-                                    errorMessage =
-                                        "O mecanismo da página foi reiniciado. Tente carregar novamente."
-                                    (view.parent as? ViewGroup)?.removeView(view)
-                                    view.stopLoading()
-                                    view.destroy()
-                                    webView = null
-                                    webViewGeneration += 1
-                                    return true
-                                }
-
-                                override fun onReceivedHttpError(
-                                    view: WebView,
-                                    request: WebResourceRequest,
-                                    response: WebResourceResponse,
-                                ) {
-                                    if (request.isForMainFrame) {
-                                        errorMessage =
-                                            "O site respondeu com erro HTTP ${response.statusCode}."
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView,
+                                        request: WebResourceRequest,
+                                    ): Boolean {
+                                        val scheme = request.url.scheme?.lowercase()
+                                        return scheme != "http" && scheme != "https"
                                     }
-                                }
 
-                                override fun onReceivedError(
-                                    view: WebView,
-                                    request: WebResourceRequest,
-                                    error: WebResourceError,
-                                ) {
-                                    if (request.isForMainFrame) {
+                                    override fun onPageStarted(
+                                        view: WebView,
+                                        url: String,
+                                        favicon: android.graphics.Bitmap?,
+                                    ) {
+                                        isLoading = true
+                                        errorMessage = null
+                                        syncNavigationState(view)
+                                    }
+
+                                    override fun onPageFinished(
+                                        view: WebView,
+                                        url: String,
+                                    ) {
+                                        currentUrl = url
+                                        address = url
+                                        isLoading = false
+                                        syncNavigationState(view)
+                                    }
+
+                                    override fun onReceivedSslError(
+                                        view: WebView,
+                                        handler: SslErrorHandler,
+                                        error: SslError,
+                                    ) {
+                                        handler.cancel()
                                         isLoading = false
                                         errorMessage =
-                                            "Não foi possível carregar esta página. Verifique sua conexão e tente novamente."
+                                            "A conexão segura falhou. O SKYREN bloqueou esta página."
+                                    }
+
+                                    override fun onRenderProcessGone(
+                                        view: WebView,
+                                        detail: RenderProcessGoneDetail,
+                                    ): Boolean {
+                                        isLoading = false
+                                        canGoBack = false
+                                        canGoForward = false
+                                        errorMessage =
+                                            "O mecanismo da página foi reiniciado. Tente carregar novamente."
+                                        (view.parent as? ViewGroup)?.removeView(view)
+                                        view.stopLoading()
+                                        view.destroy()
+                                        webView = null
+                                        webViewGeneration += 1
+                                        return true
+                                    }
+
+                                    override fun onReceivedHttpError(
+                                        view: WebView,
+                                        request: WebResourceRequest,
+                                        response: WebResourceResponse,
+                                    ) {
+                                        if (request.isForMainFrame) {
+                                            errorMessage =
+                                                "O site respondeu com erro HTTP ${response.statusCode}."
+                                        }
+                                    }
+
+                                    override fun onReceivedError(
+                                        view: WebView,
+                                        request: WebResourceRequest,
+                                        error: WebResourceError,
+                                    ) {
+                                        if (request.isForMainFrame) {
+                                            isLoading = false
+                                            errorMessage =
+                                                "Não foi possível carregar esta página. Verifique sua conexão e tente novamente."
+                                        }
                                     }
                                 }
-                            }
 
                             webChromeClient =
                                 object : WebChromeClient() {
-                                override fun onProgressChanged(
-                                    view: WebView,
-                                    newProgress: Int,
-                                ) {
-                                    isLoading = newProgress < 100
+                                    override fun onProgressChanged(
+                                        view: WebView,
+                                        newProgress: Int,
+                                    ) {
+                                        isLoading = newProgress < 100
+                                    }
                                 }
-                            }
                             webView = this
                             loadUrl(currentUrl)
                         }
