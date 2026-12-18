@@ -197,7 +197,8 @@ class MainActivity : ComponentActivity() {
                         canGoForward = false
                         tabManager.forgetRenderer(tabId)
                         activeEngine = null
-                        errorMessage = "O mecanismo desta página foi encerrado. Toque em atualizar para restaurar a aba."
+                        errorMessage =
+                            "O mecanismo desta página foi encerrado. Toque em atualizar para restaurar a aba."
                     }
                 }
             }
