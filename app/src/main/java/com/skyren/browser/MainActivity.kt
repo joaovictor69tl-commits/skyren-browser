@@ -191,11 +191,11 @@ class MainActivity : ComponentActivity() {
 
             override fun onRendererGone() {
                 runOnUiThread {
+                    tabManager.forgetRenderer(tabId)
                     if (tabManager.activeId() == tabId) {
                         isLoading = false
                         canGoBack = false
                         canGoForward = false
-                        tabManager.forgetRenderer(tabId)
                         activeEngine = null
                         errorMessage =
                             "O mecanismo desta página foi encerrado. Toque em atualizar para restaurar a aba."
