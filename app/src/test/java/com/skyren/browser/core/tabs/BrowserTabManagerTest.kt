@@ -129,6 +129,39 @@ class BrowserTabManagerTest {
     }
 
     @Test
+    fun closeTabDestroysRendererEvenWhenStoppingFails() {
+        val factory = RecordingFactory()
+        val manager = manager(factory, MemorySessionStore())
+        val tab = manager.openTab("https://close.example")
+        val engine = factory.engines[tab.id]
+        engine?.failStop = true
+
+        manager.closeTab(tab.id)
+
+        assertTrue(engine?.destroyed == true)
+        assertTrue(manager.snapshots().isEmpty())
+        assertEquals(0, manager.liveEngineCount())
+    }
+
+    @Test
+    fun releaseEnginesContinuesCleanupAfterRendererFailure() {
+        val factory = RecordingFactory()
+        val manager = manager(factory, MemorySessionStore())
+        val first = manager.openTab("https://one.example")
+        val firstEngine = factory.engines[first.id]
+        val second = manager.openTab("https://two.example")
+        val secondEngine = factory.engines[second.id]
+        firstEngine?.failStop = true
+
+        manager.releaseEngines()
+
+        assertTrue(firstEngine?.destroyed == true)
+        assertTrue(secondEngine?.destroyed == true)
+        assertEquals(0, manager.liveEngineCount())
+        assertEquals(second.id, manager.activeId())
+    }
+
+    @Test
     fun incognitoTabsAreNeverWrittenToSessionStore() {
         val store = MemorySessionStore()
         val manager = manager(RecordingFactory(), store)
@@ -258,6 +291,7 @@ class BrowserTabManagerTest {
 
         inner class FakeEngine : BrowserEngine {
             var destroyed = false
+            var failStop = false
 
             override fun load(url: String) {
                 if (failNextLoad) {
@@ -276,7 +310,11 @@ class BrowserTabManagerTest {
 
             override fun reload() = Unit
 
-            override fun stopLoading() = Unit
+            override fun stopLoading() {
+                if (failStop) {
+                    throw BrowserEngineException("Simulated stop failure")
+                }
+            }
 
             override fun destroy() {
                 destroyed = true
