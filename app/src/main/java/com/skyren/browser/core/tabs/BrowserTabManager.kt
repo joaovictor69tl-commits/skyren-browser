@@ -113,6 +113,11 @@ class BrowserTabManager(
         persist()
     }
 
+    /** Removes a renderer that Android has already terminated; its tab metadata remains restorable. */
+    fun forgetRenderer(tabId: String) {
+        liveEngines.remove(tabId)
+    }
+
     /** Destroys renderers while retaining normal-tab metadata for process recreation. */
     fun releaseEngines() {
         val enginesToRelease = liveEngines.toMap()
