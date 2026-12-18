@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @SuppressLint("SetJavaScriptEnabled")
-@Suppress("ktlint:standard:function-naming")
+@Suppress("FunctionNaming", "ktlint:standard:function-naming")
 @Composable
 private fun SkyrenBrowserScreen() {
     var address by remember { mutableStateOf("https://www.google.com") }
