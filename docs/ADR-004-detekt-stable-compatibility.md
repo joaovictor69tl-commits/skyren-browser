@@ -28,3 +28,7 @@ This is a temporary toolchain-compatibility decision, not an endorsement of usin
 - Detekt 1.23.8 release: https://github.com/detekt/detekt/releases/tag/v1.23.8
 - Detekt 2.0.0-alpha.7 release: https://github.com/detekt/detekt/releases/tag/v2.0.0-alpha.7
 - Detekt 2.0.0-alpha.8 release: https://github.com/detekt/detekt/releases/tag/v2.0.0-alpha.8
+
+## Related code-boundary decision
+
+The tab manager now catches only the domain-specific `BrowserEngineException`. Engine implementations are responsible for translating understood platform failures into this type while preserving the original cause. Unexpected exceptions are not converted into routine renderer failures. This keeps the exception policy explicit and allows the JVM unit tests to exercise factory-creation and renderer-load failure paths without depending on Android classes.
