@@ -3,9 +3,12 @@ package com.skyren.browser
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -25,6 +28,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.DisposableEffect
+import com.skyren.browser.core.search.BrowserInputResolver
+import com.skyren.browser.core.search.BrowserInputResult
+import com.skyren.browser.core.search.SearchEngine
 
 private val SkyrenBackground = Color(0xFF101012)
 private val SkyrenAccent = Color(0xFFB32635)
@@ -49,31 +57,88 @@ class MainActivity : ComponentActivity() {
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun SkyrenBrowser() {
+    val context = LocalContext.current
     var address by remember { mutableStateOf("https://www.google.com") }
     var currentUrl by remember { mutableStateOf("https://www.google.com") }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var searchEngine by remember { mutableStateOf(SearchEngine.GOOGLE) }
+    var searchMenuExpanded by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isLoading by remember { mutableStateOf(false) }
 
     fun navigate(rawInput: String) {
-        val input = rawInput.trim()
-        if (input.isBlank()) return
-        val destination = when {
-            input.startsWith("https://") || input.startsWith("http://") -> input
-            input.contains(".") && !input.contains(" ") -> "https://$input"
-            else -> "https://www.google.com/search?q=" + input.replace(" ", "+")
+        when (val result = BrowserInputResolver.resolve(rawInput, searchEngine)) {
+            is BrowserInputResult.Navigate -> {
+                address = result.url
+                currentUrl = result.url
+                errorMessage = null
+                webView?.loadUrl(result.url)
+            }
+            is BrowserInputResult.Search -> {
+                address = rawInput.trim()
+                currentUrl = result.url
+                errorMessage = null
+                webView?.loadUrl(result.url)
+            }
+            is BrowserInputResult.Invalid -> errorMessage = result.reason
         }
-        address = destination
-        currentUrl = destination
-        webView?.loadUrl(destination)
     }
 
-    Column(Modifier.fillMaxSize().background(SkyrenBackground).padding(14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    BackHandler(enabled = webView?.canGoBack() == true) {
+        webView?.goBack()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webView?.let { view ->
+                view.stopLoading()
+                view.webChromeClient = null
+                view.webViewClient = WebViewClient()
+                (view.parent as? android.view.ViewGroup)?.removeView(view)
+                view.destroy()
+            }
+            webView = null
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(SkyrenBackground).padding(14.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text("SKYREN", style = MaterialTheme.typography.titleLarge, color = Color.White)
             Spacer(Modifier.weight(1f))
+            Box {
+                TextButton(onClick = { searchMenuExpanded = true }) {
+                    Text(if (searchEngine == SearchEngine.GOOGLE) "Google" else "DuckDuckGo")
+                }
+                DropdownMenu(
+                    expanded = searchMenuExpanded,
+                    onDismissRequest = { searchMenuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Google") },
+                        onClick = {
+                            searchEngine = SearchEngine.GOOGLE
+                            searchMenuExpanded = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("DuckDuckGo") },
+                        onClick = {
+                            searchEngine = SearchEngine.DUCKDUCKGO
+                            searchMenuExpanded = false
+                        }
+                    )
+                }
+            }
         }
+
         OutlinedTextField(
             value = address,
-            onValueChange = { address = it },
+            onValueChange = { address = it; errorMessage = null },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(18.dp),
@@ -82,23 +147,49 @@ private fun SkyrenBrowser() {
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { navigate(address) })
         )
-        Spacer(Modifier.height(8.dp))
+
+        errorMessage?.let {
+            Text(
+                text = it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 8.dp, top = 4.dp)
+            )
+        }
+
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (webView?.canGoBack() == true) webView?.goBack() }) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Voltar", tint = Color.White)
+            IconButton(
+                enabled = webView?.canGoBack() == true,
+                onClick = { webView?.goBack() }
+            ) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Voltar")
             }
-            IconButton(onClick = { if (webView?.canGoForward() == true) webView?.goForward() }) {
-                Icon(Icons.Default.ArrowForward, contentDescription = "Avançar", tint = Color.White)
+            IconButton(
+                enabled = webView?.canGoForward() == true,
+                onClick = { webView?.goForward() }
+            ) {
+                Icon(Icons.Default.ArrowForward, contentDescription = "Avançar")
             }
-            IconButton(onClick = { webView?.reload() }) {
-                Icon(Icons.Default.Refresh, contentDescription = "Atualizar", tint = Color.White)
+            IconButton(
+                enabled = currentUrl.isNotBlank(),
+                onClick = { webView?.reload() }
+            ) {
+                Icon(Icons.Default.Refresh, contentDescription = "Atualizar")
             }
             Spacer(Modifier.weight(1f))
-            Button(onClick = { navigate(address) }, colors = ButtonDefaults.buttonColors(containerColor = SkyrenAccent)) {
-                Text("Ir")
-            }
+            Button(
+                onClick = { navigate(address) },
+                colors = ButtonDefaults.buttonColors(containerColor = SkyrenAccent)
+            ) { Text("Ir") }
         }
-        Spacer(Modifier.height(8.dp))
+
+        if (isLoading) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = SkyrenAccent
+            )
+        }
+
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f),
             shape = RoundedCornerShape(18.dp),
@@ -106,20 +197,56 @@ private fun SkyrenBrowser() {
         ) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
-                factory = { context ->
-                    WebView(context).apply {
+                factory = { viewContext ->
+                    WebView(viewContext).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.loadsImagesAutomatically = true
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                        settings.javaScriptCanOpenWindowsAutomatically = false
+                        settings.setSupportMultipleWindows(false)
+                        settings.safeBrowsingEnabled = true
+
                         webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView,
+                                request: WebResourceRequest
+                            ): Boolean {
+                                val scheme = request.url.scheme?.lowercase()
+                                return scheme != "http" && scheme != "https"
+                            }
+
+                            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                                isLoading = true
+                                errorMessage = null
+                            }
+
                             override fun onPageFinished(view: WebView, url: String) {
                                 currentUrl = url
                                 address = url
+                                isLoading = false
+                            }
+
+                            override fun onReceivedError(
+                                view: WebView,
+                                request: WebResourceRequest,
+                                error: android.webkit.WebResourceError
+                            ) {
+                                if (request.isForMainFrame) {
+                                    isLoading = false
+                                    errorMessage = "Não foi possível carregar esta página. Verifique sua conexão e tente novamente."
+                                }
                             }
                         }
-                        webChromeClient = WebChromeClient()
-                        loadUrl(currentUrl)
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onProgressChanged(view: WebView, newProgress: Int) {
+                                isLoading = newProgress < 100
+                            }
+                        }
                         webView = this
+                        loadUrl(currentUrl)
                     }
                 },
                 update = { view -> webView = view }
