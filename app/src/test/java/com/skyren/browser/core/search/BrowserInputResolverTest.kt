@@ -48,7 +48,7 @@ class BrowserInputResolverTest {
         val result = BrowserInputResolver.resolve("como funciona? Kotlin + Android", SearchEngine.GOOGLE)
         assertEquals(
             BrowserInputResult.Search("https://www.google.com/search?q=como+funciona%3F+Kotlin+%2B+Android"),
-            result
+            result,
         )
     }
 }
