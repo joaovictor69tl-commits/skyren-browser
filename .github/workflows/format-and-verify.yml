@@ -1,6 +1,8 @@
 name: Format and verify
 
 on:
+  push:
+    branches: [ "foundation/hardening" ]
   workflow_dispatch:
     inputs:
       commit:
