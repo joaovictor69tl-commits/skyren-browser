@@ -153,7 +153,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            override fun onPageFinished(url: String, title: String) {
+            override fun onPageFinished(
+                url: String,
+                title: String,
+            ) {
                 runOnUiThread {
                     if (tabManager.snapshots().any { it.id == tabId }) {
                         tabManager.updatePage(tabId, url, title)
@@ -207,7 +210,10 @@ class MainActivity : ComponentActivity() {
         canGoForward = view.canGoForward()
     }
 
-    private fun navigate(rawInput: String, searchEngine: SearchEngine) {
+    private fun navigate(
+        rawInput: String,
+        searchEngine: SearchEngine,
+    ) {
         when (val result = BrowserInputResolver.resolve(rawInput, searchEngine)) {
             is BrowserInputResult.Navigate -> loadInActiveTab(result.url)
             is BrowserInputResult.Search -> loadInActiveTab(result.url)
