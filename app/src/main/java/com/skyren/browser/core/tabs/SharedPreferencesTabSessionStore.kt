@@ -57,6 +57,9 @@ class SharedPreferencesTabSessionStore(
         private const val KEY_TITLE_SUFFIX = ".title"
         private const val ENTRY_SEPARATOR = "\n"
 
-        private fun tabKey(id: String, suffix: String): String = "tab.$id$suffix"
+        private fun tabKey(
+            id: String,
+            suffix: String,
+        ): String = "tab.$id$suffix"
     }
 }
