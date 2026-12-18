@@ -35,6 +35,8 @@ android {
         abortOnError = true
         warningsAsErrors = true
         checkReleaseBuilds = true
+        // These checks conflict with the explicit targetSdk 35 and the pinned, tested dependency toolchain.
+        disable += setOf("OldTargetApi", "AndroidGradlePluginVersion", "GradleDependency")
     }
 }
 

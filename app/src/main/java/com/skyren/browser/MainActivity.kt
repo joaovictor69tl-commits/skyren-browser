@@ -19,13 +19,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,7 +61,7 @@ private fun SkyrenBrowser() {
     var address by remember { mutableStateOf("https://www.google.com") }
     var currentUrl by remember { mutableStateOf("https://www.google.com") }
     var webView by remember { mutableStateOf<WebView?>(null) }
-    var webViewGeneration by remember { mutableStateOf(0) }
+    var webViewGeneration by remember { mutableIntStateOf(0) }
     var canGoBack by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
     var searchEngine by remember { mutableStateOf(SearchEngine.GOOGLE) }
@@ -171,13 +170,13 @@ private fun SkyrenBrowser() {
                 enabled = canGoBack,
                 onClick = { webView?.goBack() }
             ) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Voltar")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
             }
             IconButton(
                 enabled = canGoForward,
                 onClick = { webView?.goForward() }
             ) {
-                Icon(Icons.Default.ArrowForward, contentDescription = "Avançar")
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Avançar")
             }
             IconButton(
                 enabled = currentUrl.isNotBlank(),
