@@ -40,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,7 +52,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.skyren.browser.core.engine.AndroidWebViewEngine
-import com.skyren.browser.core.engine.BrowserEngine
 import com.skyren.browser.core.engine.BrowserEngineFactory
 import com.skyren.browser.core.search.BrowserInputResolver
 import com.skyren.browser.core.search.BrowserInputResult
@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
                     onNavigate = ::navigate,
                     onBack = { activeEngine?.goBack() },
                     onForward = { activeEngine?.goForward() },
-                    onReload = { activeEngine?.reload() },
+                    onReload = ::reloadActiveTab,
                     onNewTab = { openTab() },
                     onSelectTab = ::activateTab,
                     onCloseTab = ::closeTab,
@@ -157,7 +157,9 @@ class MainActivity : ComponentActivity() {
 
             override fun onPageFinished(url: String, title: String) {
                 runOnUiThread {
-                    tabManager.updatePage(tabId, url, title)
+                    if (tabManager.snapshots().any { it.id == tabId }) {
+                        tabManager.updatePage(tabId, url, title)
+                    }
                     if (tabManager.activeId() == tabId) {
                         currentUrl = url
                         address = url
@@ -193,7 +195,9 @@ class MainActivity : ComponentActivity() {
                         isLoading = false
                         canGoBack = false
                         canGoForward = false
-                        errorMessage = "O mecanismo desta página foi encerrado. Feche e reabra a aba."
+                        tabManager.forgetRenderer(tabId)
+                        activeEngine = null
+                        errorMessage = "O mecanismo desta página foi encerrado. Toque em atualizar para restaurar a aba."
                     }
                 }
             }
@@ -210,6 +214,15 @@ class MainActivity : ComponentActivity() {
             is BrowserInputResult.Navigate -> loadInActiveTab(result.url)
             is BrowserInputResult.Search -> loadInActiveTab(result.url)
             is BrowserInputResult.Invalid -> errorMessage = result.reason
+        }
+    }
+
+    private fun reloadActiveTab() {
+        val tabId = tabManager.activeId() ?: return
+        if (activeEngine == null) {
+            activateTab(tabId)
+        } else {
+            activeEngine?.reload()
         }
     }
 
