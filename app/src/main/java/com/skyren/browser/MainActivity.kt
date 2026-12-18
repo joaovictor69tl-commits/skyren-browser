@@ -68,7 +68,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var tabManager: BrowserTabManager
     private var activeEngine by mutableStateOf<AndroidWebViewEngine?>(null)
     private var uiRevision by mutableIntStateOf(0)
-    private var currentUrl by mutableStateOf(HOME_URL)
     private var address by mutableStateOf(HOME_URL)
     private var pageTitle by mutableStateOf("Nova aba")
     private var isLoading by mutableStateOf(false)
@@ -110,9 +109,9 @@ class MainActivity : ComponentActivity() {
                         onSurface = Color(0xFFF4F4F5),
                     ),
             ) {
-                uiRevision
+                val currentTabs = remember(uiRevision) { tabManager.snapshots() }
                 SkyrenBrowserScreen(
-                    tabs = tabManager.snapshots(),
+                    tabs = currentTabs,
                     activeTabId = tabManager.activeId(),
                     activeEngine = activeEngine,
                     address = address,
@@ -148,7 +147,6 @@ class MainActivity : ComponentActivity() {
                     if (tabManager.activeId() == tabId) {
                         isLoading = true
                         errorMessage = null
-                        currentUrl = url
                         address = url
                         syncNavigationState()
                     }
@@ -161,7 +159,6 @@ class MainActivity : ComponentActivity() {
                         tabManager.updatePage(tabId, url, title)
                     }
                     if (tabManager.activeId() == tabId) {
-                        currentUrl = url
                         address = url
                         pageTitle = title.ifBlank { url }
                         isLoading = false
@@ -230,7 +227,6 @@ class MainActivity : ComponentActivity() {
     private fun loadInActiveTab(url: String) {
         val engine = activeEngine ?: return
         address = url
-        currentUrl = url
         errorMessage = null
         try {
             engine.load(url)
