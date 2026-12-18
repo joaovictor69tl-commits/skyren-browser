@@ -184,9 +184,11 @@ class BrowserTabManagerTest {
     @Test
     fun incognitoTabsAreNeverWrittenToSessionStore() {
         val store = MemorySessionStore()
-        val manager = manager(RecordingFactory(), store)
+        val factory = RecordingFactory()
+        val manager = manager(factory, store)
         manager.openTab("https://private.example", isIncognito = true)
 
+        assertTrue(factory.lastCreatedIncognito)
         assertTrue(store.savedTabs.isEmpty())
         assertNull(store.savedActiveTabId)
     }
@@ -293,9 +295,11 @@ class BrowserTabManagerTest {
         var lastLoadedUrl: String? = null
         var failNextLoad = false
         var failNextCreate = false
+        var lastCreatedIncognito = false
         var lastCreatedEngine: FakeEngine? = null
 
         override fun create(tabId: String, isIncognito: Boolean): BrowserEngine {
+            lastCreatedIncognito = isIncognito
             if (failNextCreate) {
                 failNextCreate = false
                 throw BrowserEngineException(

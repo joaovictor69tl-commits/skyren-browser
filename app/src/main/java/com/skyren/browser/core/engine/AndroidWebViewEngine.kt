@@ -14,7 +14,6 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 
@@ -54,8 +53,7 @@ class AndroidWebViewEngine(
     init {
         if (profileName != null) {
             val supportsProfiles = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
-            val supportsCleanup = WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)
-            if (!supportsProfiles || !supportsCleanup) {
+            if (!supportsProfiles) {
                 throw BrowserEngineException("Este WebView não oferece suporte completo ao modo anônimo.")
             }
             WebViewCompat.setProfile(webView, profileName)
