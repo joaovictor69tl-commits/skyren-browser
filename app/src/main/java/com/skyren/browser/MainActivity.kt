@@ -72,7 +72,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(
-                colorScheme = darkColorScheme(
+                colorScheme =
+                darkColorScheme(
                     primary = SkyrenAccent,
                     background = SkyrenBackground,
                     surface = Color(0xFF1B1B20),
@@ -80,7 +81,7 @@ class MainActivity : ComponentActivity() {
                     onSurface = Color(0xFFF4F4F5),
                 ),
             ) {
-                SkyrenBrowser()
+                skyrenBrowserScreen()
             }
         }
     }
@@ -88,7 +89,7 @@ class MainActivity : ComponentActivity() {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun SkyrenBrowser() {
+private fun skyrenBrowserScreen() {
     var address by remember { mutableStateOf("https://www.google.com") }
     var currentUrl by remember { mutableStateOf("https://www.google.com") }
     var webView by remember { mutableStateOf<WebView?>(null) }
@@ -145,8 +146,9 @@ private fun SkyrenBrowser() {
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier =
+            Modifier
+                .fillMaxSize()
             .background(SkyrenBackground)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -270,9 +272,10 @@ private fun SkyrenBrowser() {
         }
 
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
             shape = RoundedCornerShape(18.dp),
             color = Color.White,
         ) {
@@ -292,7 +295,8 @@ private fun SkyrenBrowser() {
                             settings.setSupportMultipleWindows(false)
                             settings.safeBrowsingEnabled = true
 
-                            webViewClient = object : WebViewClient() {
+                            webViewClient =
+                                object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(
                                     view: WebView,
                                     request: WebResourceRequest,
@@ -311,7 +315,10 @@ private fun SkyrenBrowser() {
                                     syncNavigationState(view)
                                 }
 
-                                override fun onPageFinished(view: WebView, url: String) {
+                                override fun onPageFinished(
+                                    view: WebView,
+                                    url: String,
+                                ) {
                                     currentUrl = url
                                     address = url
                                     isLoading = false
@@ -370,7 +377,8 @@ private fun SkyrenBrowser() {
                                 }
                             }
 
-                            webChromeClient = object : WebChromeClient() {
+                            webChromeClient =
+                                object : WebChromeClient() {
                                 override fun onProgressChanged(
                                     view: WebView,
                                     newProgress: Int,
