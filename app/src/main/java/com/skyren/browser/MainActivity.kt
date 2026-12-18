@@ -24,7 +24,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -51,6 +53,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.skyren.browser.core.data.BrowserDataStore
+import com.skyren.browser.core.data.BrowserEntry
 import com.skyren.browser.core.engine.AndroidWebViewEngine
 import com.skyren.browser.core.engine.BrowserEngineFactory
 import com.skyren.browser.core.search.BrowserInputResolver
@@ -66,6 +70,7 @@ private const val HOME_URL = "https://www.google.com"
 
 class MainActivity : ComponentActivity() {
     private lateinit var tabManager: BrowserTabManager
+    private lateinit var dataStore: BrowserDataStore
     private var activeEngine by mutableStateOf<AndroidWebViewEngine?>(null)
     private var uiRevision by mutableIntStateOf(0)
     private var address by mutableStateOf(HOME_URL)
@@ -77,6 +82,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        dataStore = BrowserDataStore(getSharedPreferences("skyren.browser.data", MODE_PRIVATE))
         tabManager =
             BrowserTabManager(
                 engineFactory =
@@ -120,6 +126,12 @@ class MainActivity : ComponentActivity() {
                     canGoBack = canGoBack,
                     canGoForward = canGoForward,
                     errorMessage = errorMessage,
+                    bookmarks = dataStore.bookmarks(),
+                    history = dataStore.history(),
+                    isBookmarked = dataStore.isBookmarked(address),
+                    onToggleBookmark = ::toggleBookmark,
+                    onOpenSavedEntry = { loadInActiveTab(it.url) },
+                    onClearHistory = { dataStore.clearHistory(); uiRevision += 1 },
                     onAddressChange = { address = it },
                     onNavigate = ::navigate,
                     onBack = { activeEngine?.goBack() },
@@ -160,6 +172,9 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     if (tabManager.snapshots().any { it.id == tabId }) {
                         tabManager.updatePage(tabId, url, title)
+                        if (tabManager.snapshots().firstOrNull { it.id == tabId }?.isIncognito != true) {
+                            dataStore.addHistory(BrowserEntry(url, title))
+                        }
                     }
                     if (tabManager.activeId() == tabId) {
                         address = url
@@ -266,6 +281,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun toggleBookmark() {
+        if (address.startsWith("http://") || address.startsWith("https://")) {
+            dataStore.toggleBookmark(BrowserEntry(address, pageTitle))
+            uiRevision += 1
+        }
+    }
+
     private fun closeTab(tabId: String) {
         val wasActive = tabManager.activeId() == tabId
         try {
@@ -294,6 +316,12 @@ private fun SkyrenBrowserScreen(
     canGoBack: Boolean,
     canGoForward: Boolean,
     errorMessage: String?,
+    bookmarks: List<BrowserEntry>,
+    history: List<BrowserEntry>,
+    isBookmarked: Boolean,
+    onToggleBookmark: () -> Unit,
+    onOpenSavedEntry: (BrowserEntry) -> Unit,
+    onClearHistory: () -> Unit,
     onAddressChange: (String) -> Unit,
     onNavigate: (String, SearchEngine) -> Unit,
     onBack: () -> Unit,
@@ -305,6 +333,8 @@ private fun SkyrenBrowserScreen(
 ) {
     var searchEngine by remember { mutableStateOf(SearchEngine.GOOGLE) }
     var searchMenuExpanded by remember { mutableStateOf(false) }
+    var browserMenuExpanded by remember { mutableStateOf(false) }
+    var savedList by remember { mutableStateOf<String?>(null) }
 
     BackHandler(enabled = canGoBack) { onBack() }
 
@@ -315,6 +345,30 @@ private fun SkyrenBrowserScreen(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text("SKYREN", style = MaterialTheme.typography.titleLarge, color = Color.White)
             Spacer(modifier = Modifier.weight(1f))
+            IconButton(onClick = { browserMenuExpanded = true }) {
+                Icon(Icons.Default.MoreVert, contentDescription = "Menu do navegador")
+            }
+            DropdownMenu(
+                expanded = browserMenuExpanded,
+                onDismissRequest = { browserMenuExpanded = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(if (isBookmarked) "Remover favorito" else "Salvar favorito") },
+                    onClick = { onToggleBookmark(); browserMenuExpanded = false },
+                )
+                DropdownMenuItem(
+                    text = { Text("Favoritos") },
+                    onClick = { savedList = "Favoritos"; browserMenuExpanded = false },
+                )
+                DropdownMenuItem(
+                    text = { Text("Histórico") },
+                    onClick = { savedList = "Histórico"; browserMenuExpanded = false },
+                )
+                DropdownMenuItem(
+                    text = { Text("Limpar histórico") },
+                    onClick = { onClearHistory(); browserMenuExpanded = false },
+                )
+            }
             Box {
                 TextButton(onClick = { searchMenuExpanded = true }) {
                     Text(if (searchEngine == SearchEngine.GOOGLE) "Google" else "DuckDuckGo")
@@ -431,6 +485,37 @@ private fun SkyrenBrowserScreen(
                     )
                 }
             }
+        }
+        if (savedList != null) {
+            val entries = if (savedList == "Favoritos") bookmarks else history
+            AlertDialog(
+                onDismissRequest = { savedList = null },
+                title = { Text(savedList.orEmpty()) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (entries.isEmpty()) {
+                            Text(if (savedList == "Favoritos") "Nenhum favorito salvo." else "Histórico vazio.")
+                        } else {
+                            entries.take(30).forEach { entry ->
+                                TextButton(
+                                    onClick = {
+                                        onOpenSavedEntry(entry)
+                                        savedList = null
+                                    },
+                                ) {
+                                    Column {
+                                        Text(entry.title.ifBlank { entry.url }, maxLines = 1)
+                                        Text(entry.url, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { savedList = null }) { Text("Fechar") }
+                },
+            )
         }
         Text(
             text = pageTitle,
