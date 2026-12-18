@@ -4,7 +4,11 @@
 - [x] Initial Android project structure
 - [x] Kotlin, Compose and WebView baseline
 - [x] Architecture and engineering constraints documented
-- [ ] Generate Gradle wrapper and verify a clean build
+- [x] Static review of starter code and initial issue register
+- [x] Research open-source browser architectures and official Android WebView guidance
+- [x] Add initial GitHub Actions build/test/lint workflow (first execution still unverified)
+- [ ] Generate Gradle wrapper and verify a clean reproducible build
+- [ ] Resolve all build, lint and test findings
 - [ ] Run on emulator and physical device
 
 ## Phase 1 — Core browser
