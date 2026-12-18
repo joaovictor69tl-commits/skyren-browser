@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -71,9 +70,6 @@ private fun SkyrenBrowser() {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("SKYREN", style = MaterialTheme.typography.titleLarge, color = Color.White)
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { /* Integrated AI will be implemented in a later phase. */ }) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = "Assistente IA", tint = SkyrenAccent)
-            }
         }
         OutlinedTextField(
             value = address,
