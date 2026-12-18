@@ -3,7 +3,7 @@ package com.skyren.browser
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Bundle
 import android.os.Environment
 import android.webkit.CookieManager
@@ -325,11 +325,13 @@ class MainActivity : ComponentActivity() {
     ) {
         try {
             val fileName =
-                URLUtil.guessFileName(url, contentDisposition, mimeType)
+                URLUtil
+                    .guessFileName(url, contentDisposition, mimeType)
                     .substringAfterLast('/')
                     .replace(Regex("[\\\\/:*?<>|]"), "_")
                     .ifBlank { "download" }
-            val request = DownloadManager.Request(Uri.parse(url)).apply {
+            val request =
+                DownloadManager.Request(url.toUri()).apply {
                 setTitle(fileName)
                 setDescription("Baixando pelo SKYREN")
                 setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
@@ -594,7 +596,6 @@ private fun SkyrenBrowserScreen(
         )
     }
 }
-
 
 @Composable
 private fun SavedEntriesDialog(

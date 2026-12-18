@@ -10,6 +10,12 @@ complexity:
   LargeClass:
     active: false
 
+naming:
+  FunctionNaming:
+    active: true
+    ignoreAnnotated:
+      - Composable
+
 style:
   MagicNumber:
     active: false
