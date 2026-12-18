@@ -79,7 +79,10 @@ class BrowserTabManager(
             engine.destroy()
         }
         tabs.remove(tabId)
-        if (activeTabId == tabId) activeTabId = tabs.keys.lastOrNull()
+        if (activeTabId == tabId) {
+            activeTabId = tabs.keys.lastOrNull()
+            activeTabId?.let(::activate)
+        }
         persist()
     }
 
