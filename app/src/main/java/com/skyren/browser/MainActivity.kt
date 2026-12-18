@@ -19,17 +19,18 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
@@ -39,11 +40,9 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -55,6 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -63,8 +63,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -360,20 +360,20 @@ class MainActivity : ComponentActivity() {
                     .ifBlank { "download" }
             val request =
                 DownloadManager.Request(url.toUri()).apply {
-                setTitle(fileName)
-                setDescription("Baixando pelo SKYREN")
-                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                setNotificationVisibility(
-                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED,
-                )
-                setAllowedOverMetered(true)
-                setAllowedOverRoaming(false)
-                if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
-                if (!isIncognito) {
-                    CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+                    setTitle(fileName)
+                    setDescription("Baixando pelo SKYREN")
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                    setNotificationVisibility(
+                        DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED,
+                    )
+                    setAllowedOverMetered(true)
+                    setAllowedOverRoaming(false)
+                    if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
+                    if (!isIncognito) {
+                        CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+                    }
+                    if (userAgent.isNotBlank()) addRequestHeader("User-Agent", userAgent)
                 }
-                if (userAgent.isNotBlank()) addRequestHeader("User-Agent", userAgent)
-            }
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             manager.enqueue(request)
             Toast.makeText(this, "Download iniciado: $fileName", Toast.LENGTH_SHORT).show()
@@ -409,10 +409,11 @@ class MainActivity : ComponentActivity() {
         val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val uri = manager.getUriForDownloadedFile(downloadId) ?: return
         val mimeType = manager.getMimeTypeForDownloadedFile(downloadId) ?: "*/*"
-        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-            setDataAndType(uri, mimeType)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
+        val intent =
+            Intent(Intent.ACTION_VIEW, uri).apply {
+                setDataAndType(uri, mimeType)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
         try {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
@@ -428,7 +429,8 @@ class MainActivity : ComponentActivity() {
     private fun clearStaleIncognitoProfiles() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
         val store = ProfileStore.getInstance()
-        store.getAllProfileNames()
+        store
+            .getAllProfileNames()
             .filter { it.startsWith(INCOGNITO_PROFILE_PREFIX) }
             .forEach(store::deleteProfile)
     }
@@ -515,7 +517,17 @@ private fun SkyrenBrowserScreen(
                 onDismissRequest = { browserMenuExpanded = false },
             ) {
                 DropdownMenuItem(
-                    text = { Text(if (activeTabIsIncognito) "Favoritos indisponíveis no modo anônimo" else if (isBookmarked) "Remover favorito" else "Salvar favorito") },
+                    text = {
+                        Text(
+                            if (activeTabIsIncognito) {
+                                "Favoritos indisponíveis no modo anônimo"
+                            } else if (isBookmarked) {
+                                "Remover favorito"
+                            } else {
+                                "Salvar favorito"
+                            },
+                        )
+                    },
                     enabled = !activeTabIsIncognito,
                     onClick = {
                         onToggleBookmark()
@@ -595,7 +607,14 @@ private fun SkyrenBrowserScreen(
                 val selected = tab.id == activeTabId
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = if (tab.isIncognito) Color(0xFF34232B) else if (selected) Color(0xFF382027) else Color(0xFF202024),
+                    color =
+                        if (tab.isIncognito) {
+                            Color(0xFF34232B)
+                        } else if (selected) {
+                            Color(0xFF382027)
+                        } else {
+                            Color(0xFF202024)
+                        },
                 ) {
                     Row(
                         modifier = Modifier.padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
@@ -603,7 +622,14 @@ private fun SkyrenBrowserScreen(
                     ) {
                         TextButton(onClick = { onSelectTab(tab.id) }) {
                             Text(
-                                text = (if (tab.isIncognito) "◉ " else "") + tab.title.ifBlank { tab.url.removePrefix("https://").take(18) },
+                                text =
+                                    (if (tab.isIncognito) "◉ " else "") +
+                                        tab.title.ifBlank {
+                                            tab.url
+                                                .removePrefix(
+                                                    "https://",
+                                                ).take(18)
+                                        },
                                 color = if (selected) Color.White else Color(0xFFB9B9C0),
                                 maxLines = 1,
                             )
@@ -713,12 +739,13 @@ private data class BrowserDownload(
         get() = if (totalBytes > 0) ((downloadedBytes * DOWNLOAD_PROGRESS_COMPLETE) / totalBytes).toInt() else 0
 
     val statusLabel: String
-        get() = when (status) {
-            DownloadManager.STATUS_SUCCESSFUL -> "Concluído"
-            DownloadManager.STATUS_FAILED -> "Falhou"
-            DownloadManager.STATUS_PAUSED -> "Pausado"
-            else -> "Baixando"
-        }
+        get() =
+            when (status) {
+                DownloadManager.STATUS_SUCCESSFUL -> "Concluído"
+                DownloadManager.STATUS_FAILED -> "Falhou"
+                DownloadManager.STATUS_PAUSED -> "Pausado"
+                else -> "Baixando"
+            }
 }
 
 @Composable

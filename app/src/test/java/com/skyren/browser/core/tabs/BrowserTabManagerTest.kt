@@ -298,7 +298,10 @@ class BrowserTabManagerTest {
         var lastCreatedIncognito = false
         var lastCreatedEngine: FakeEngine? = null
 
-        override fun create(tabId: String, isIncognito: Boolean): BrowserEngine {
+        override fun create(
+            tabId: String,
+            isIncognito: Boolean,
+        ): BrowserEngine {
             lastCreatedIncognito = isIncognito
             if (failNextCreate) {
                 failNextCreate = false
