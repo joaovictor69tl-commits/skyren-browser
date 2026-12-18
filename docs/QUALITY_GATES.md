@@ -14,6 +14,11 @@ These gates apply to every feature. A feature is not considered complete because
 
 ## 2. Browser quality gates
 - URL parsing handles schemes, domains, whitespace and search queries safely.
+- Reject unsafe URL schemes and URLs containing embedded credentials.
+- Reject invalid ports and keep user search text encoded without changing its meaning.
+- Handle WebView renderer termination by disposing the dead instance and creating a fresh one.
+- Explicitly cancel TLS certificate errors; never provide a proceed-through-error path.
+- Keep Safe Browsing enabled where supported and restrict file/content access unless a reviewed feature requires it.
 - Back/forward/reload state remains consistent with the WebView.
 - WebView lifecycle is handled across activity recreation and app backgrounding.
 - Tabs are isolated and do not leak state across sessions.
@@ -49,4 +54,4 @@ These gates apply to every feature. A feature is not considered complete because
 - No release claim until an installable build has been produced and tested.
 
 ## 6. Current validation status
-The repository has starter source and design documentation only. It has not yet passed a clean Android build, automated test suite, emulator test or physical-device test. Those are explicit upcoming gates, not assumed successes.
+The foundation branch contains an initial hardening slice: URL/search resolution, Google and DuckDuckGo selection, navigation progress/error feedback, renderer recovery, TLS-error cancellation, restrictive WebView defaults and manifest privacy defaults. The pure Kotlin resolver compiles with the available Kotlin compiler and its representative smoke cases pass. The JUnit suite has been added but has not yet been run by Gradle. No clean Android build, Android lint, emulator test or physical-device test has been confirmed. These remain mandatory gates, not assumed successes.
