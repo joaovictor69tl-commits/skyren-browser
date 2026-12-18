@@ -60,6 +60,18 @@ class BrowserTabManagerTest {
     }
 
     @Test
+    fun restoresActiveTabIdWithoutCreatingRendererEagerly() {
+        val store = MemorySessionStore(
+            listOf(BrowserTabSnapshot("restored", "https://restore.example")),
+            activeId = "restored",
+        )
+        val manager = manager(RecordingFactory(), store)
+
+        assertEquals("restored", manager.activeId())
+        assertEquals(0, manager.liveEngineCount())
+    }
+
+    @Test
     fun closingActiveTabSelectsLastRemainingTab() {
         val manager = manager(RecordingFactory(), MemorySessionStore())
         val first = manager.openTab("https://one.example")
@@ -78,11 +90,16 @@ class BrowserTabManagerTest {
         maxLive: Int = BrowserTabManager.DEFAULT_MAX_LIVE_ENGINES,
     ) = BrowserTabManager(factory, store, maxLive) { "tab-" + factory.nextId++ }
 
-    private class MemorySessionStore(initialTabs: List<BrowserTabSnapshot> = emptyList()) : TabSessionStore {
+    private class MemorySessionStore(
+        initialTabs: List<BrowserTabSnapshot> = emptyList(),
+        private val activeId: String? = null,
+    ) : TabSessionStore {
         var savedTabs: List<BrowserTabSnapshot> = initialTabs
-        var savedActiveTabId: String? = null
+        var savedActiveTabId: String? = activeId
 
         override fun read(): List<BrowserTabSnapshot> = savedTabs
+
+        override fun readActiveTabId(): String? = savedActiveTabId
 
         override fun write(tabs: List<BrowserTabSnapshot>, activeTabId: String?) {
             savedTabs = tabs
