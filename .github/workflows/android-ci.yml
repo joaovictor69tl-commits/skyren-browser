@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
@@ -43,6 +43,18 @@ jobs:
           cache-provider: basic
       - name: Format Kotlin sources
         run: ./gradlew --no-daemon ktlintFormat
+      - name: Commit formatting corrections
+        if: github.event_name != 'pull_request'
+        run: |
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -u
+            git commit -m "style: apply ktlint formatting"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "No formatting changes to commit."
+          fi
       - name: Run all static analysis checks
         run: ./gradlew --no-daemon --continue ktlintCheck detekt lintDebug
       - name: Upload static analysis reports
