@@ -12,7 +12,8 @@ class SharedPreferencesTabSessionStore(
 ) : TabSessionStore {
     override fun read(): List<BrowserTabSnapshot> {
         val ids =
-            preferences.getString(KEY_TAB_IDS, null)
+            preferences
+                .getString(KEY_TAB_IDS, null)
                 ?.split(ENTRY_SEPARATOR)
                 ?.filter(String::isNotBlank)
                 .orEmpty()
@@ -29,8 +30,9 @@ class SharedPreferencesTabSessionStore(
         }
     }
 
-    override fun readActiveTabId(): String? =
-        preferences.getString(KEY_ACTIVE_TAB_ID, null)
+    override fun readActiveTabId(): String? {
+        return preferences.getString(KEY_ACTIVE_TAB_ID, null)
+    }
 
     override fun write(
         tabs: List<BrowserTabSnapshot>,
