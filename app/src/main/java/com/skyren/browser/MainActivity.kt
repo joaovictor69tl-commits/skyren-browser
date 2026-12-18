@@ -249,7 +249,6 @@ class MainActivity : ComponentActivity() {
             val engine = tabManager.activate(tabId) as AndroidWebViewEngine
             activeEngine = engine
             val tab = tabManager.snapshots().first { it.id == tabId }
-            currentUrl = tab.url
             address = tab.url
             pageTitle = tab.title.ifBlank { "Nova aba" }
             errorMessage = null
@@ -397,7 +396,7 @@ private fun SkyrenBrowserScreen(
             IconButton(enabled = canGoForward, onClick = onForward) {
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Avançar")
             }
-            IconButton(enabled = activeEngine != null, onClick = onReload) {
+            IconButton(enabled = activeTabId != null, onClick = onReload) {
                 Icon(Icons.Default.Refresh, contentDescription = "Atualizar")
             }
             Spacer(modifier = Modifier.weight(1f))
