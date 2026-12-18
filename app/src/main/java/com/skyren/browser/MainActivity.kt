@@ -324,15 +324,18 @@ class MainActivity : ComponentActivity() {
         mimeType: String?,
     ) {
         try {
-            val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
-                .substringAfterLast('/')
-                .replace(Regex("[\\\\/:*?<>|]"), "_")
-                .ifBlank { "download" }
+            val fileName =
+                URLUtil.guessFileName(url, contentDisposition, mimeType)
+                    .substringAfterLast('/')
+                    .replace(Regex("[\\\\/:*?<>|]"), "_")
+                    .ifBlank { "download" }
             val request = DownloadManager.Request(Uri.parse(url)).apply {
                 setTitle(fileName)
                 setDescription("Baixando pelo SKYREN")
                 setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED,
+                )
                 setAllowedOverMetered(true)
                 setAllowedOverRoaming(false)
                 if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
@@ -367,7 +370,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@Suppress("FunctionNaming", "CyclomaticComplexMethod", "ktlint:standard:function-naming")
 @Composable
 private fun SkyrenBrowserScreen(
     tabs: List<BrowserTabSnapshot>,
