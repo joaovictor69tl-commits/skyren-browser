@@ -14,8 +14,13 @@ data class BrowserTabSnapshot(
 
 interface TabSessionStore {
     fun read(): List<BrowserTabSnapshot>
+
     fun readActiveTabId(): String? = null
-    fun write(tabs: List<BrowserTabSnapshot>, activeTabId: String?)
+
+    fun write(
+        tabs: List<BrowserTabSnapshot>,
+        activeTabId: String?,
+    )
 }
 
 /** Owns tab metadata and a bounded set of live browser-engine instances. */

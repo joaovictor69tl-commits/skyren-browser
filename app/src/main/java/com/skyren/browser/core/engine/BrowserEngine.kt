@@ -6,10 +6,15 @@ package com.skyren.browser.core.engine
  */
 interface BrowserEngine {
     fun load(url: String)
+
     fun goBack(): Boolean
+
     fun goForward(): Boolean
+
     fun reload()
+
     fun stopLoading()
+
     fun destroy()
 }
 

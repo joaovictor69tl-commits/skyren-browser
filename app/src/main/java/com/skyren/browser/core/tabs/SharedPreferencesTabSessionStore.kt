@@ -11,14 +11,16 @@ class SharedPreferencesTabSessionStore(
     private val preferences: SharedPreferences,
 ) : TabSessionStore {
     override fun read(): List<BrowserTabSnapshot> {
-        val ids = preferences.getString(KEY_TAB_IDS, null)
-            ?.split(ENTRY_SEPARATOR)
-            ?.filter(String::isNotBlank)
-            .orEmpty()
+        val ids =
+            preferences.getString(KEY_TAB_IDS, null)
+                ?.split(ENTRY_SEPARATOR)
+                ?.filter(String::isNotBlank)
+                .orEmpty()
 
         return ids.mapNotNull { id ->
-            val url = preferences.getString(tabKey(id, KEY_URL_SUFFIX), null)
-                ?: return@mapNotNull null
+            val url =
+                preferences.getString(tabKey(id, KEY_URL_SUFFIX), null)
+                    ?: return@mapNotNull null
             BrowserTabSnapshot(
                 id = id,
                 url = url,
@@ -27,9 +29,13 @@ class SharedPreferencesTabSessionStore(
         }
     }
 
-    override fun readActiveTabId(): String? = preferences.getString(KEY_ACTIVE_TAB_ID, null)
+    override fun readActiveTabId(): String? =
+        preferences.getString(KEY_ACTIVE_TAB_ID, null)
 
-    override fun write(tabs: List<BrowserTabSnapshot>, activeTabId: String?) {
+    override fun write(
+        tabs: List<BrowserTabSnapshot>,
+        activeTabId: String?,
+    ) {
         val ordinaryTabs = tabs.filterNot { it.isIncognito }
         preferences.edit {
             clear()
