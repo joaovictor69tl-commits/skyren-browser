@@ -1,6 +1,14 @@
 package com.skyren.browser
 
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
+import android.webkit.CookieManager
+import android.webkit.URLUtil
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -23,6 +31,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -130,6 +140,8 @@ class MainActivity : ComponentActivity() {
                     history = dataStore.history(),
                     isBookmarked = dataStore.isBookmarked(address),
                     onToggleBookmark = ::toggleBookmark,
+                    onRemoveBookmark = ::removeBookmark,
+                    onOpenDownloads = ::openDownloads,
                     onOpenSavedEntry = { loadInActiveTab(it.url) },
                     onClearHistory = {
                         dataStore.clearHistory()
@@ -205,6 +217,15 @@ class MainActivity : ComponentActivity() {
                         errorMessage = message
                     }
                 }
+            }
+
+            override fun onDownloadRequested(
+                url: String,
+                userAgent: String,
+                contentDisposition: String?,
+                mimeType: String?,
+            ) {
+                runOnUiThread { enqueueDownload(url, userAgent, contentDisposition, mimeType) }
             }
 
             override fun onRendererGone() {
@@ -284,11 +305,50 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun removeBookmark(url: String) {
+        dataStore.toggleBookmark(BrowserEntry(url, ""))
+        uiRevision += 1
+    }
+
     private fun toggleBookmark() {
         if (address.startsWith("http://") || address.startsWith("https://")) {
             dataStore.toggleBookmark(BrowserEntry(address, pageTitle))
             uiRevision += 1
         }
+    }
+
+    private fun enqueueDownload(
+        url: String,
+        userAgent: String,
+        contentDisposition: String?,
+        mimeType: String?,
+    ) {
+        try {
+            val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
+                .substringAfterLast('/')
+                .replace(Regex("[\\\\/:*?<>|]"), "_")
+                .ifBlank { "download" }
+            val request = DownloadManager.Request(Uri.parse(url)).apply {
+                setTitle(fileName)
+                setDescription("Baixando pelo SKYREN")
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setAllowedOverMetered(true)
+                setAllowedOverRoaming(false)
+                if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
+                CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+                if (userAgent.isNotBlank()) addRequestHeader("User-Agent", userAgent)
+            }
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            manager.enqueue(request)
+            Toast.makeText(this, "Download iniciado: $fileName", Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Não foi possível iniciar o download.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun openDownloads() {
+        startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
     }
 
     private fun closeTab(tabId: String) {
@@ -323,6 +383,8 @@ private fun SkyrenBrowserScreen(
     history: List<BrowserEntry>,
     isBookmarked: Boolean,
     onToggleBookmark: () -> Unit,
+    onRemoveBookmark: (String) -> Unit,
+    onOpenDownloads: () -> Unit,
     onOpenSavedEntry: (BrowserEntry) -> Unit,
     onClearHistory: () -> Unit,
     onAddressChange: (String) -> Unit,
@@ -366,6 +428,14 @@ private fun SkyrenBrowserScreen(
                     text = { Text("Favoritos") },
                     onClick = {
                         savedList = "Favoritos"
+                        browserMenuExpanded = false
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Downloads") },
+                    leadingIcon = { Icon(Icons.Default.Download, contentDescription = null) },
+                    onClick = {
+                        onOpenDownloads()
                         browserMenuExpanded = false
                     },
                 )
@@ -512,15 +582,29 @@ private fun SkyrenBrowserScreen(
                             Text(if (savedList == "Favoritos") "Nenhum favorito salvo." else "Histórico vazio.")
                         } else {
                             entries.take(30).forEach { entry ->
-                                TextButton(
-                                    onClick = {
-                                        onOpenSavedEntry(entry)
-                                        savedList = null
-                                    },
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Column {
-                                        Text(entry.title.ifBlank { entry.url }, maxLines = 1)
-                                        Text(entry.url, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                                    TextButton(
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            onOpenSavedEntry(entry)
+                                            savedList = null
+                                        },
+                                    ) {
+                                        Column {
+                                            Text(entry.title.ifBlank { entry.url }, maxLines = 1)
+                                            Text(entry.url, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                    if (savedList == "Favoritos") {
+                                        IconButton(onClick = { onRemoveBookmark(entry.url) }) {
+                                            Icon(
+                                                Icons.Default.DeleteOutline,
+                                                contentDescription = "Remover favorito",
+                                            )
+                                        }
                                     }
                                 }
                             }
