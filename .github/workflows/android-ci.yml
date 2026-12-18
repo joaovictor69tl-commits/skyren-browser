@@ -15,6 +15,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  wrapper-validation:
+    name: Gradle Wrapper validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
   lint:
     name: Static analysis (Android Lint, ktlint, detekt)
     runs-on: ubuntu-latest
@@ -29,14 +38,12 @@ jobs:
           java-version: "17"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
       - name: Run Android Lint
-        run: gradle --no-daemon lintDebug
+        run: ./gradlew --no-daemon lintDebug
       - name: Run ktlint
-        run: gradle --no-daemon ktlintCheck
+        run: ./gradlew --no-daemon ktlintCheck
       - name: Run detekt
-        run: gradle --no-daemon detekt
+        run: ./gradlew --no-daemon detekt
       - name: Upload static analysis reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -64,10 +71,8 @@ jobs:
           java-version: "17"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
       - name: Run unit tests
-        run: gradle --no-daemon testDebugUnitTest
+        run: ./gradlew --no-daemon testDebugUnitTest
       - name: Upload unit test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -91,10 +96,8 @@ jobs:
           java-version: "17"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
       - name: Assemble debug APK
-        run: gradle --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleDebug
       - name: Upload build reports (no APK distribution)
         if: always()
         uses: actions/upload-artifact@v4
