@@ -23,8 +23,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -131,7 +131,10 @@ class MainActivity : ComponentActivity() {
                     isBookmarked = dataStore.isBookmarked(address),
                     onToggleBookmark = ::toggleBookmark,
                     onOpenSavedEntry = { loadInActiveTab(it.url) },
-                    onClearHistory = { dataStore.clearHistory(); uiRevision += 1 },
+                    onClearHistory = {
+                        dataStore.clearHistory()
+                        uiRevision += 1
+                    },
                     onAddressChange = { address = it },
                     onNavigate = ::navigate,
                     onBack = { activeEngine?.goBack() },
@@ -354,19 +357,31 @@ private fun SkyrenBrowserScreen(
             ) {
                 DropdownMenuItem(
                     text = { Text(if (isBookmarked) "Remover favorito" else "Salvar favorito") },
-                    onClick = { onToggleBookmark(); browserMenuExpanded = false },
+                    onClick = {
+                        onToggleBookmark()
+                        browserMenuExpanded = false
+                    },
                 )
                 DropdownMenuItem(
                     text = { Text("Favoritos") },
-                    onClick = { savedList = "Favoritos"; browserMenuExpanded = false },
+                    onClick = {
+                        savedList = "Favoritos"
+                        browserMenuExpanded = false
+                    },
                 )
                 DropdownMenuItem(
                     text = { Text("Histórico") },
-                    onClick = { savedList = "Histórico"; browserMenuExpanded = false },
+                    onClick = {
+                        savedList = "Histórico"
+                        browserMenuExpanded = false
+                    },
                 )
                 DropdownMenuItem(
                     text = { Text("Limpar histórico") },
-                    onClick = { onClearHistory(); browserMenuExpanded = false },
+                    onClick = {
+                        onClearHistory()
+                        browserMenuExpanded = false
+                    },
                 )
             }
             Box {
