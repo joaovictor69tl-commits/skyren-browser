@@ -19,6 +19,11 @@ class BrowserInputResolverTest {
         assertEquals(BrowserInputResult.Navigate("https://example.com"), result)
     }
 
+    @Test fun localhostWithPortIsTreatedAsAddress() {
+        val result = BrowserInputResolver.resolve("localhost:8080", SearchEngine.GOOGLE)
+        assertEquals(BrowserInputResult.Navigate("https://localhost:8080"), result)
+    }
+
     @Test fun phraseUsesSelectedSearchEngine() {
         val result = BrowserInputResolver.resolve("gatos pretos", SearchEngine.DUCKDUCKGO)
         assertEquals(BrowserInputResult.Search("https://duckduckgo.com/?q=gatos+pretos"), result)
