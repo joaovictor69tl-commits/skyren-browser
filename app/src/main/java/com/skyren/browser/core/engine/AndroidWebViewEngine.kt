@@ -5,6 +5,8 @@ import android.net.http.SslError
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
+import android.webkit.CookieManager
+import android.webkit.DownloadListener
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -32,6 +34,13 @@ class AndroidWebViewEngine(
         fun onMainFrameError(message: String)
 
         fun onRendererGone()
+
+        fun onDownloadRequested(
+            url: String,
+            userAgent: String,
+            contentDisposition: String?,
+            mimeType: String?,
+        )
     }
 
     val webView = WebView(context)
@@ -114,6 +123,35 @@ class AndroidWebViewEngine(
                     }
                 }
             }
+        webView.setDownloadListener(
+            DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                if (url.startsWith("https://") || url.startsWith("http://")) {
+                    callbacks.onDownloadRequested(url, userAgent, contentDisposition, mimeType)
+                }
+            },
+        )
+        webView.setOnLongClickListener {
+            val hit = webView.hitTestResult
+            val imageOrVideo =
+                hit.type == WebView.HitTestResult.IMAGE_TYPE ||
+                    hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE ||
+                    hit.type == WebView.HitTestResult.VIDEO_TYPE ||
+                    hit.type == WebView.HitTestResult.SRC_VIDEO_ANCHOR_TYPE
+            val mediaUrl = hit.extra
+            if (imageOrVideo && !mediaUrl.isNullOrBlank() &&
+                (mediaUrl.startsWith("https://") || mediaUrl.startsWith("http://"))
+            ) {
+                callbacks.onDownloadRequested(
+                    mediaUrl,
+                    webView.settings.userAgentString,
+                    null,
+                    null,
+                )
+                true
+            } else {
+                false
+            }
+        }
         webView.webChromeClient =
             object : WebChromeClient() {
                 override fun onProgressChanged(
@@ -155,6 +193,8 @@ class AndroidWebViewEngine(
         safely("destroy") {
             (webView.parent as? ViewGroup)?.removeView(webView)
             webView.webChromeClient = null
+            webView.setDownloadListener(null)
+            webView.setOnLongClickListener(null)
             webView.webViewClient = WebViewClient()
             webView.stopLoading()
             webView.destroy()
