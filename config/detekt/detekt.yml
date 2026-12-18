@@ -1,9 +1,6 @@
-build:
-  maxIssues: 0
-
 config:
   validation: true
-  warningsAsErrors: false
+  warningsAsErrors: true
 
 complexity:
   LongMethod:
@@ -22,5 +19,5 @@ style:
     active: true
   ForbiddenImport:
     active: true
-    imports:
+    forbiddenImports:
       - "androidx.compose.foundation.layout.weight"
