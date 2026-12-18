@@ -46,12 +46,16 @@ These gates apply to every feature. A feature is not considered complete because
 - Provide controls to clear conversation history.
 
 ## 5. Release gates
-- Clean reproducible Gradle build.
+- Clean reproducible Gradle build through the committed Gradle Wrapper.
 - Unit and instrumentation tests pass.
-- Static analysis and dependency review pass.
+- Android Lint, ktlint and detekt pass.
+- Dependency and license review pass.
 - Manual smoke test on the primary Redmi 12 / Android 15 target.
 - Regression test of core navigation after every browser-engine change.
 - No release claim until an installable build has been produced and tested.
+- No APK is distributed to the user until the browser is feature-complete and release gates pass.
 
 ## 6. Current validation status
-The foundation branch contains an initial hardening slice: URL/search resolution, Google and DuckDuckGo selection, navigation progress/error feedback, renderer recovery, TLS-error cancellation, restrictive WebView defaults and manifest privacy defaults. The pure Kotlin resolver compiles with the available Kotlin compiler and its representative smoke cases pass. The JUnit suite has been added but has not yet been run by Gradle. No clean Android build, Android lint, emulator test or physical-device test has been confirmed. These remain mandatory gates, not assumed successes.
+The foundation branch contains the initial browser hardening slice: URL/search resolution, Google and DuckDuckGo selection, navigation progress/error feedback, renderer recovery, TLS-error cancellation, restrictive WebView defaults and manifest privacy defaults. The pure Kotlin resolver was compiled and representative smoke cases passed; the initial Android CI run also passed assembleDebug, the JUnit task and Android Lint.
+
+The CI pipeline has since been split into independent wrapper-validation, static-analysis, unit-test and assemble jobs. Gradle 8.9 wrapper files, a version catalog, ktlint and detekt configuration were added. The wrapper-validation action confirmed the committed wrapper JAR matches the official Gradle 8.9 checksum. The first run of the new pipeline exposed an incorrectly escaped distributionUrl; that property has been corrected. The new pipeline must complete successfully before this stage is accepted. Android instrumentation and physical-device tests have not yet been run.
