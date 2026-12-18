@@ -22,7 +22,8 @@ sealed interface BrowserInputResult {
  * schemes such as javascript:, file:, intent: or content:.
  */
 object BrowserInputResolver {
-    private val explicitScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
+    private val explicitScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
+    private val blockedScheme = Regex("^(javascript|data|file|content|intent|mailto|tel):", RegexOption.IGNORE_CASE)
     private val domainLike = Regex("^(localhost|(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}|\\d{1,3}(?:\\.\\d{1,3}){3})(?::\\d{1,5})?(?:[/?#].*)?$")
 
     fun resolve(input: String, engine: SearchEngine): BrowserInputResult {
@@ -37,12 +38,12 @@ object BrowserInputResolver {
             return validateHttpUrl(value)
         }
 
-        if (explicitScheme.containsMatchIn(value)) {
-            return BrowserInputResult.Invalid("Por segurança, somente endereços HTTP e HTTPS são aceitos.")
-        }
-
         if (domainLike.matches(value) && !value.any(Char::isWhitespace)) {
             return validateHttpUrl("https://$value")
+        }
+
+        if (explicitScheme.containsMatchIn(value) || blockedScheme.containsMatchIn(value)) {
+            return BrowserInputResult.Invalid("Por segurança, somente endereços HTTP e HTTPS são aceitos.")
         }
 
         val encoded = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
