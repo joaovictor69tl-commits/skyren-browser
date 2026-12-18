@@ -86,6 +86,9 @@ private val SkyrenBackground = Color(0xFF101012)
 private val SkyrenAccent = Color(0xFFB32635)
 private const val HOME_URL = "https://www.google.com"
 private const val DOWNLOAD_PROGRESS_COMPLETE = 100
+private const val MAX_VISIBLE_LIST_ITEMS = 30
+private val DOWNLOAD_DIALOG_MAX_HEIGHT = 360.dp
+private val DOWNLOAD_ITEM_SPACING = 8.dp
 private const val INCOGNITO_PROFILE_PREFIX = "skyren_incognito_"
 
 class MainActivity : ComponentActivity() {
@@ -730,11 +733,11 @@ private fun DownloadListDialog(
         title = { Text("Downloads") },
         text = {
             Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.heightIn(max = DOWNLOAD_DIALOG_MAX_HEIGHT).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(DOWNLOAD_ITEM_SPACING),
             ) {
                 if (downloads.isEmpty()) Text("Nenhum download encontrado.")
-                downloads.take(30).forEach { item ->
+                downloads.take(MAX_VISIBLE_LIST_ITEMS).forEach { item ->
                     Column {
                         TextButton(
                             onClick = { onOpenDownload(item.id) },
@@ -776,7 +779,7 @@ private fun SavedEntriesDialog(
                 if (entries.isEmpty()) {
                     Text(if (isBookmarks) "Nenhum favorito salvo." else "Histórico vazio.")
                 } else {
-                    entries.take(30).forEach { entry ->
+                    entries.take(MAX_VISIBLE_LIST_ITEMS).forEach { entry ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
