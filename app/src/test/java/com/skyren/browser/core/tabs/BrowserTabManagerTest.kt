@@ -48,12 +48,13 @@ class BrowserTabManagerTest {
 
     @Test
     fun restoredSessionDropsIncognitoMetadata() {
-        val store = MemorySessionStore(
-            listOf(
-                BrowserTabSnapshot("normal", "https://normal.example"),
-                BrowserTabSnapshot("private", "https://private.example", isIncognito = true),
-            ),
-        )
+        val store =
+            MemorySessionStore(
+                listOf(
+                    BrowserTabSnapshot("normal", "https://normal.example"),
+                    BrowserTabSnapshot("private", "https://private.example", isIncognito = true),
+                ),
+            )
         val manager = manager(RecordingFactory(), store)
 
         assertEquals(listOf("normal"), manager.snapshots().map { it.id })
@@ -61,10 +62,11 @@ class BrowserTabManagerTest {
 
     @Test
     fun restoresActiveTabIdWithoutCreatingRendererEagerly() {
-        val store = MemorySessionStore(
-            listOf(BrowserTabSnapshot("restored", "https://restore.example")),
-            activeId = "restored",
-        )
+        val store =
+            MemorySessionStore(
+                listOf(BrowserTabSnapshot("restored", "https://restore.example")),
+                activeId = "restored",
+            )
         val manager = manager(RecordingFactory(), store)
 
         assertEquals("restored", manager.activeId())
@@ -101,7 +103,10 @@ class BrowserTabManagerTest {
 
         override fun readActiveTabId(): String? = savedActiveTabId
 
-        override fun write(tabs: List<BrowserTabSnapshot>, activeTabId: String?) {
+        override fun write(
+            tabs: List<BrowserTabSnapshot>,
+            activeTabId: String?,
+        ) {
             savedTabs = tabs
             savedActiveTabId = activeTabId
         }
