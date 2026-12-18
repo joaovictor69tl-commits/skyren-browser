@@ -34,8 +34,11 @@ android {
         abortOnError = true
         warningsAsErrors = true
         checkReleaseBuilds = true
+        // Target API 37 is deferred until Android 17 runtime behavior is tested on the Stage 9 matrix.
+        // compileSdk 37.2 remains enabled; targetSdk 36 avoids opting into unverified runtime changes.
+        // Re-enable OldTargetApi after that compatibility review.
         // Advisory dependency/toolchain update checks are reviewed separately from build correctness gates.
-        disable += setOf("AndroidGradlePluginVersion", "GradleDependency")
+        disable += setOf("AndroidGradlePluginVersion", "GradleDependency", "OldTargetApi")
     }
 }
 
