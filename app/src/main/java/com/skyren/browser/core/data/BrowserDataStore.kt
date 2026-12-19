@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URI
 
 data class BrowserEntry(
     val url: String,
@@ -17,20 +18,28 @@ class BrowserDataStore(
 
     fun history(): List<BrowserEntry> = readEntries(KEY_HISTORY)
 
-    fun isBookmarked(url: String): Boolean = bookmarks().any { it.url == url }
+    fun isBookmarked(url: String): Boolean {
+        val normalized = normalizeHttpUrl(url) ?: return false
+        return bookmarks().any { normalizeHttpUrl(it.url) == normalized }
+    }
 
     fun toggleBookmark(entry: BrowserEntry): Boolean {
+        val normalized = normalizeHttpUrl(entry.url) ?: return false
         val entries = bookmarks().toMutableList()
-        val removed = entries.removeAll { it.url == entry.url }
-        if (!removed) entries.add(0, entry)
+        val removed = entries.removeAll { normalizeHttpUrl(it.url) == normalized }
+        if (!removed) {
+            val host = URI(normalized).host.orEmpty()
+            entries.add(0, BrowserEntry(normalized, entry.title.ifBlank { host }))
+        }
         writeEntries(KEY_BOOKMARKS, entries)
         return !removed
     }
 
     fun addHistory(entry: BrowserEntry) {
-        if (entry.url.isBlank()) return
-        val entries = history().filterNot { it.url == entry.url }.toMutableList()
-        entries.add(0, entry)
+        val normalized = normalizeHttpUrl(entry.url) ?: return
+        val entries = history().toMutableList()
+        if (entries.firstOrNull()?.let { normalizeHttpUrl(it.url) } == normalized) return
+        entries.add(0, BrowserEntry(normalized, entry.title))
         writeEntries(KEY_HISTORY, entries.take(MAX_HISTORY_ENTRIES))
     }
 
@@ -74,5 +83,27 @@ class BrowserDataStore(
         private const val KEY_BOOKMARKS = "browser.bookmarks"
         private const val KEY_HISTORY = "browser.history"
         private const val MAX_HISTORY_ENTRIES = 500
+    }
+}
+
+/** Canonical HTTP(S) URL used to reject unsafe schemes and compare saved entries. */
+internal fun normalizeHttpUrl(rawUrl: String): String? {
+    val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return null
+    val scheme = uri.scheme?.lowercase() ?: return null
+    if (scheme != "http" && scheme != "https") return null
+    val host = uri.host?.lowercase()?.takeIf(String::isNotBlank) ?: return null
+    val port = when {
+        scheme == "http" && uri.port == 80 -> -1
+        scheme == "https" && uri.port == 443 -> -1
+        else -> uri.port
+    }
+    return buildString {
+        append(scheme)
+        append("://")
+        uri.rawUserInfo?.let { append(it).append('@') }
+        if (host.contains(':') && !host.startsWith("[")) append('[').append(host).append(']') else append(host)
+        if (port >= 0) append(':').append(port)
+        append(uri.rawPath?.ifEmpty { "/" } ?: "/")
+        uri.rawQuery?.let { append('?').append(it) }
     }
 }
