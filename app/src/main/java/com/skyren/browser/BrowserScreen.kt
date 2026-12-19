@@ -108,6 +108,7 @@ internal fun SkyrenBrowserScreen(
     var savedList by remember { mutableStateOf<String?>(null) }
     var showDownloads by remember { mutableStateOf(false) }
     var showIncognitoInfo by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
 
     BackHandler(enabled = canGoBack) { onBack() }
     Column(
@@ -136,6 +137,7 @@ internal fun SkyrenBrowserScreen(
             },
             onShowHistory = { savedList = "Histórico" },
             onClearHistory = onClearHistory,
+            onShowSettings = { showSettings = true },
         )
         BrowserTabStrip(tabs, activeTabId, onSelectTab, onCloseTab, onNewTab)
         OutlinedTextField(
@@ -163,6 +165,14 @@ internal fun SkyrenBrowserScreen(
         BrowserWebView(activeEngine, activeTabId)
         if (showIncognitoInfo) {
             IncognitoPrivacyDialog(onDismiss = { showIncognitoInfo = false })
+        }
+        if (showSettings) {
+            BrowserSettingsDialog(
+                searchEngine = searchEngine,
+                onSearchEngineChange = { searchEngine = it },
+                onClearHistory = onClearHistory,
+                onDismiss = { showSettings = false },
+            )
         }
         BrowserDialogs(
             showDownloads,
@@ -208,6 +218,7 @@ private fun BrowserHeader(
     onShowDownloads: () -> Unit,
     onShowHistory: () -> Unit,
     onClearHistory: () -> Unit,
+    onShowSettings: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text("SKYREN", style = MaterialTheme.typography.titleLarge, color = Color.White)
@@ -277,6 +288,14 @@ private fun BrowserHeader(
                 text = { Text("Limpar histórico") },
                 onClick = {
                     onClearHistory()
+                    onBrowserMenuExpandedChange(false)
+                },
+            )
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("Configurações") },
+                onClick = {
+                    onShowSettings()
                     onBrowserMenuExpandedChange(false)
                 },
             )
@@ -433,6 +452,70 @@ private fun ColumnScope.BrowserWebView(
             }
         }
     }
+}
+
+@Composable
+private fun BrowserSettingsDialog(
+    searchEngine: SearchEngine,
+    onSearchEngineChange: (SearchEngine) -> Unit,
+    onClearHistory: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Configurações") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Mecanismo de pesquisa", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Escolha onde suas pesquisas serão feitas por padrão.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFAAAAAF),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TextButton(onClick = { onSearchEngineChange(SearchEngine.GOOGLE) }) {
+                        Text(
+                            if (searchEngine == SearchEngine.GOOGLE) "✓ Google" else "Google",
+                            color = if (searchEngine == SearchEngine.GOOGLE) SkyrenAccent else Color.White,
+                        )
+                    }
+                    TextButton(onClick = { onSearchEngineChange(SearchEngine.DUCKDUCKGO) }) {
+                        Text(
+                            if (searchEngine == SearchEngine.DUCKDUCKGO) "✓ DuckDuckGo" else "DuckDuckGo",
+                            color = if (searchEngine == SearchEngine.DUCKDUCKGO) SkyrenAccent else Color.White,
+                        )
+                    }
+                }
+                HorizontalDivider()
+                Text("Privacidade", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "As abas anônimas não são adicionadas ao histórico do SKYREN. " +
+                        "Downloads feitos nelas continuam salvos no dispositivo.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFAAAAAF),
+                )
+                TextButton(onClick = onClearHistory) {
+                    Text("Limpar histórico", color = SkyrenAccent)
+                }
+                HorizontalDivider()
+                Text("SKYREN Browser", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Navegador Android • versão inicial",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFAAAAAF),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Concluir") }
+        },
+    )
 }
 
 @Composable
