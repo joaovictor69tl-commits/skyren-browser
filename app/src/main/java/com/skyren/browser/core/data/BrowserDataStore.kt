@@ -109,7 +109,10 @@ private fun StringBuilder.appendNormalizedHost(host: String) {
     }
 }
 
-private fun StringBuilder.appendNormalizedPort(scheme: String, port: Int) {
+private fun StringBuilder.appendNormalizedPort(
+    scheme: String,
+    port: Int,
+) {
     val normalizedPort =
         when {
             scheme == "http" && port == 80 -> -1

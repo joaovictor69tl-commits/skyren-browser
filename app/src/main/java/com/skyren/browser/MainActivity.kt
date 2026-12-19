@@ -4,10 +4,10 @@ import android.Manifest
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
-import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.os.Build
 import android.os.Bundle
@@ -17,8 +17,8 @@ import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.MaterialTheme
@@ -86,7 +86,10 @@ class MainActivity : ComponentActivity() {
     private var downloadReceiverRegistered = false
     private val downloadReceiver =
         object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
+            override fun onReceive(
+                context: Context?,
+                intent: Intent?,
+            ) {
                 if (::tabManager.isInitialized) refreshDownloads()
             }
         }
@@ -378,11 +381,12 @@ class MainActivity : ComponentActivity() {
         isIncognito: Boolean,
     ) {
         if (!isSupportedDownloadUrl(url)) {
-            Toast.makeText(
-                this,
-                "Downloads de conteúdo blob/data ainda não são suportados por este navegador.",
-                Toast.LENGTH_LONG,
-            ).show()
+            Toast
+                .makeText(
+                    this,
+                    "Downloads de conteúdo blob/data ainda não são suportados por este navegador.",
+                    Toast.LENGTH_LONG,
+                ).show()
             return
         }
         if (requestLegacyDownloadPermission(url, userAgent, contentDisposition, mimeType, isIncognito)) return
@@ -397,8 +401,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun isSupportedDownloadUrl(url: String): Boolean =
-        url.startsWith("https://") || url.startsWith("http://")
+    private fun isSupportedDownloadUrl(url: String): Boolean = url.startsWith("https://") || url.startsWith("http://")
 
     private fun requestLegacyDownloadPermission(
         url: String,
@@ -418,7 +421,11 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    private fun downloadFileName(url: String, contentDisposition: String?, mimeType: String?): String =
+    private fun downloadFileName(
+        url: String,
+        contentDisposition: String?,
+        mimeType: String?,
+    ): String =
         URLUtil
             .guessFileName(url, contentDisposition, mimeType)
             .substringAfterLast('/')
@@ -448,7 +455,10 @@ class MainActivity : ComponentActivity() {
             if (userAgent.isNotBlank()) addRequestHeader("User-Agent", userAgent)
         }
 
-    private fun showDownloadStarted(fileName: String, isIncognito: Boolean) {
+    private fun showDownloadStarted(
+        fileName: String,
+        isIncognito: Boolean,
+    ) {
         val message =
             if (isIncognito) {
                 "Download anônimo iniciado. O arquivo ficará na pasta Downloads e o Android exibirá uma notificação."

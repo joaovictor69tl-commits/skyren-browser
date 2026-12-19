@@ -484,7 +484,10 @@ private fun BrowserDialogs(
     }
 }
 
-internal fun downloadStatusLabel(status: Int, reason: Int): String =
+internal fun downloadStatusLabel(
+    status: Int,
+    reason: Int,
+): String =
     when (status) {
         DownloadManager.STATUS_SUCCESSFUL -> "Concluído"
         DownloadManager.STATUS_FAILED -> "Falhou: ${downloadFailureReason(reason)}"
@@ -528,9 +531,10 @@ internal data class BrowserDownload(
         get() = downloadStatusLabel(status, reason)
 
     val canCancel: Boolean
-        get() = status == DownloadManager.STATUS_PENDING ||
-            status == DownloadManager.STATUS_RUNNING ||
-            status == DownloadManager.STATUS_PAUSED
+        get() =
+            status == DownloadManager.STATUS_PENDING ||
+                status == DownloadManager.STATUS_RUNNING ||
+                status == DownloadManager.STATUS_PAUSED
 }
 
 @Composable
