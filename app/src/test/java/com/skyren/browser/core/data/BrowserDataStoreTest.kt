@@ -60,4 +60,21 @@ class BrowserDataStoreTest {
         assertEquals("https://one.example/", updated.first().url)
         assertEquals("https://two.example/", updated[1].url)
     }
+
+    @Test
+    fun bookmarksNormalizeDuplicatesAndUseHostWhenTitleIsEmpty() {
+        val existing = listOf(BrowserEntry("https://EXAMPLE.com:443/#old", "Old title"))
+        val removed = toggledBookmarkEntries(existing, BrowserEntry("https://example.com", ""))
+        assertEquals(emptyList<BrowserEntry>(), removed?.first)
+        assertEquals(false, removed?.second)
+
+        val added = toggledBookmarkEntries(emptyList(), BrowserEntry("HTTPS://Example.com:443", ""))
+        assertEquals(BrowserEntry("https://example.com/", "example.com"), added?.first?.single())
+        assertEquals(true, added?.second)
+    }
+
+    @Test
+    fun bookmarksRejectInvalidSchemes() {
+        assertNull(toggledBookmarkEntries(emptyList(), BrowserEntry("javascript:alert(1)", "Bad")))
+    }
 }

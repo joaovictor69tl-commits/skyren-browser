@@ -24,15 +24,9 @@ class BrowserDataStore(
     }
 
     fun toggleBookmark(entry: BrowserEntry): Boolean {
-        val normalized = normalizeHttpUrl(entry.url) ?: return false
-        val entries = bookmarks().toMutableList()
-        val removed = entries.removeAll { normalizeHttpUrl(it.url) == normalized }
-        if (!removed) {
-            val host = URI(normalized).host.orEmpty()
-            entries.add(0, BrowserEntry(normalized, entry.title.ifBlank { host }))
-        }
-        writeEntries(KEY_BOOKMARKS, entries)
-        return !removed
+        val update = toggledBookmarkEntries(bookmarks(), entry) ?: return false
+        writeEntries(KEY_BOOKMARKS, update.first)
+        return update.second
     }
 
     fun addHistory(entry: BrowserEntry) {
@@ -114,4 +108,15 @@ internal fun updatedHistoryEntries(
     val normalized = normalizeHttpUrl(newEntry.url) ?: return existing
     if (existing.firstOrNull()?.let { normalizeHttpUrl(it.url) } == normalized) return existing
     return (listOf(BrowserEntry(normalized, newEntry.title)) + existing).take(limit)
+}
+
+internal fun toggledBookmarkEntries(
+    existing: List<BrowserEntry>,
+    newEntry: BrowserEntry,
+): Pair<List<BrowserEntry>, Boolean>? {
+    val normalized = normalizeHttpUrl(newEntry.url) ?: return null
+    val remaining = existing.filterNot { normalizeHttpUrl(it.url) == normalized }
+    if (remaining.size != existing.size) return remaining to false
+    val host = URI(normalized).host.orEmpty()
+    return (listOf(BrowserEntry(normalized, newEntry.title.ifBlank { host })) + existing) to true
 }
