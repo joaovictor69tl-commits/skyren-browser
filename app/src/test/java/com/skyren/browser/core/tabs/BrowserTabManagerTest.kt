@@ -3,6 +3,7 @@ package com.skyren.browser.core.tabs
 import com.skyren.browser.core.engine.BrowserEngine
 import com.skyren.browser.core.engine.BrowserEngineException
 import com.skyren.browser.core.engine.BrowserEngineFactory
+import com.skyren.browser.core.engine.IncognitoProfileCleaner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -211,6 +212,63 @@ class BrowserTabManagerTest {
     }
 
     @Test
+    fun evictedIncognitoRendererIsRecreatedAsIncognito() {
+        val factory = RecordingFactory()
+        val manager = manager(factory, MemorySessionStore(), maxLive = 1)
+        val first = manager.openTab("https://first.private", isIncognito = true)
+        manager.openTab("https://second.private", isIncognito = true)
+
+        manager.activate(first.id)
+
+        assertTrue(factory.lastCreatedIncognito)
+        assertEquals(1, manager.liveEngineCount())
+    }
+
+    @Test
+    fun closingLastIncognitoTabClearsProfileAfterDestroyingItsRenderer() {
+        val factory = RecordingFactory()
+        var cleanupCount = 0
+        val cleaner =
+            IncognitoProfileCleaner {
+                cleanupCount += 1
+                assertTrue(factory.engines.values.filter { it.isIncognito }.all { it.destroyed })
+            }
+        val manager =
+            BrowserTabManager(factory, MemorySessionStore(), incognitoProfileCleaner = cleaner) {
+                "tab-" + factory.nextId++
+            }
+        val tab = manager.openTab("https://private.example", isIncognito = true)
+
+        manager.closeTab(tab.id)
+
+        assertEquals(1, cleanupCount)
+        assertTrue(factory.engines[tab.id]?.destroyed == true)
+    }
+
+    @Test
+    fun closingIncognitoTabKeepsSharedProfileUntilTheLastPrivateTabCloses() {
+        val factory = RecordingFactory()
+        var cleanupCount = 0
+        val cleaner = IncognitoProfileCleaner { cleanupCount += 1 }
+        val manager =
+            BrowserTabManager(factory, MemorySessionStore(), incognitoProfileCleaner = cleaner) {
+                "tab-" + factory.nextId++
+            }
+        val first = manager.openTab("https://one.private", isIncognito = true)
+        val second = manager.openTab("https://two.private", isIncognito = true)
+
+        manager.closeTab(first.id)
+
+        assertEquals(0, cleanupCount)
+        assertTrue(factory.engines[first.id]?.destroyed == true)
+
+        manager.closeTab(second.id)
+
+        assertEquals(1, cleanupCount)
+        assertTrue(factory.engines[second.id]?.destroyed == true)
+    }
+
+    @Test
     fun restoredSessionDropsIncognitoMetadata() {
         val store =
             MemorySessionStore(
@@ -310,13 +368,13 @@ class BrowserTabManagerTest {
                     IllegalStateException("Renderer factory unavailable"),
                 )
             }
-            return FakeEngine().also {
+            return FakeEngine(isIncognito).also {
                 engines[tabId] = it
                 lastCreatedEngine = it
             }
         }
 
-        inner class FakeEngine : BrowserEngine {
+        inner class FakeEngine(val isIncognito: Boolean) : BrowserEngine {
             var destroyed = false
             var failStop = false
 

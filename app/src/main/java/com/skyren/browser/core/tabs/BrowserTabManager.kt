@@ -3,6 +3,7 @@ package com.skyren.browser.core.tabs
 import com.skyren.browser.core.engine.BrowserEngine
 import com.skyren.browser.core.engine.BrowserEngineException
 import com.skyren.browser.core.engine.BrowserEngineFactory
+import com.skyren.browser.core.engine.IncognitoProfileCleaner
 import java.util.UUID
 import java.util.logging.Level
 import java.util.logging.Logger
@@ -31,6 +32,7 @@ class BrowserTabManager(
     private val engineFactory: BrowserEngineFactory,
     private val sessionStore: TabSessionStore,
     private val maxLiveEngines: Int = DEFAULT_MAX_LIVE_ENGINES,
+    private val incognitoProfileCleaner: IncognitoProfileCleaner = IncognitoProfileCleaner {},
     private val idGenerator: () -> String = { UUID.randomUUID().toString() },
 ) {
     private val tabs = linkedMapOf<String, BrowserTabSnapshot>()
@@ -61,6 +63,9 @@ class BrowserTabManager(
         } catch (failure: BrowserEngineException) {
             logger.log(Level.WARNING, "Browser engine failed while opening tab ${tab.id}; rolling back.", failure)
             tabs.remove(tab.id)
+            if (isIncognito && tabs.values.none { it.isIncognito }) {
+                incognitoProfileCleaner.clearProfile()
+            }
             persist()
             throw failure
         }
@@ -103,9 +108,12 @@ class BrowserTabManager(
     }
 
     fun closeTab(tabId: String) {
-        require(tabs.containsKey(tabId)) { "Unknown tab: $tabId" }
+        val closingTab = requireNotNull(tabs[tabId]) { "Unknown tab: $tabId" }
         liveEngines.remove(tabId)?.let { engine -> disposeEngine(engine, tabId) }
         tabs.remove(tabId)
+        if (closingTab.isIncognito && tabs.values.none { it.isIncognito }) {
+            incognitoProfileCleaner.clearProfile()
+        }
         if (activeTabId == tabId) {
             activeTabId = tabs.keys.lastOrNull()
             activeTabId?.let(::activate)

@@ -23,7 +23,6 @@ class AndroidWebViewEngine(
     context: android.content.Context,
     private val callbacks: Callbacks,
     private val isIncognito: Boolean = false,
-    tabId: String,
 ) : BrowserEngine {
     interface Callbacks {
         fun onPageStarted(url: String)
@@ -47,18 +46,9 @@ class AndroidWebViewEngine(
         )
     }
 
-    private val profileName = if (isIncognito) "skyren_incognito_" + tabId else null
-    val webView = WebView(context)
+    val webView: WebView = createWebView(context)
 
     init {
-        if (profileName != null) {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-                WebViewCompat.setProfile(webView, profileName)
-            } else {
-                throw BrowserEngineException("Este WebView não oferece suporte completo ao modo anônimo.")
-            }
-            webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        }
         webView.settings.apply {
             saveFormData = !isIncognito
             cacheMode = if (isIncognito) WebSettings.LOAD_NO_CACHE else WebSettings.LOAD_DEFAULT
@@ -172,6 +162,22 @@ class AndroidWebViewEngine(
             }
     }
 
+    private fun createWebView(context: android.content.Context): WebView {
+        if (!isIncognito) return WebView(context)
+        if (!isIncognitoModeAvailable(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))) {
+            throw BrowserEngineException(INCOGNITO_UNAVAILABLE_MESSAGE)
+        }
+        val view = WebView(context)
+        try {
+            WebViewCompat.setProfile(view, INCOGNITO_PROFILE_NAME)
+            view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        } catch (failure: RuntimeException) {
+            view.destroy()
+            throw BrowserEngineException(INCOGNITO_UNAVAILABLE_MESSAGE, failure)
+        }
+        return view
+    }
+
     private fun isImageHitType(type: Int): Boolean =
         type == WebView.HitTestResult.IMAGE_TYPE ||
             type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
@@ -215,8 +221,8 @@ class AndroidWebViewEngine(
             webView.setDownloadListener(null)
             webView.setOnLongClickListener(null)
             webView.webViewClient = WebViewClient()
-            webView.stopLoading()
-            webView.clearFormData()
+            runCatching { webView.stopLoading() }
+            runCatching { webView.clearFormData() }
             webView.destroy()
         }
 

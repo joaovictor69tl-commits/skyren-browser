@@ -24,8 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.core.net.toUri
-import androidx.webkit.ProfileStore
-import androidx.webkit.WebViewFeature
+import com.skyren.browser.core.engine.AndroidIncognitoProfileStore
 import com.skyren.browser.core.data.BrowserDataStore
 import com.skyren.browser.core.data.BrowserEntry
 import com.skyren.browser.core.engine.AndroidWebViewEngine
@@ -37,11 +36,10 @@ import com.skyren.browser.core.tabs.BrowserTabManager
 import com.skyren.browser.core.tabs.SharedPreferencesTabSessionStore
 
 private const val HOME_URL = "https://www.google.com"
-private const val INCOGNITO_PROFILE_PREFIX = "skyren_incognito_"
-
 class MainActivity : ComponentActivity() {
     private lateinit var tabManager: BrowserTabManager
     private lateinit var dataStore: BrowserDataStore
+    private val incognitoProfileStore = AndroidIncognitoProfileStore()
     private var activeEngine by mutableStateOf<AndroidWebViewEngine?>(null)
     private var uiRevision by mutableIntStateOf(0)
     private var address by mutableStateOf(HOME_URL)
@@ -54,18 +52,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        clearStaleIncognitoProfiles()
+        incognitoProfileStore.clearProfile()
         dataStore = BrowserDataStore(getSharedPreferences("skyren.browser.data", MODE_PRIVATE))
         tabManager =
             BrowserTabManager(
                 engineFactory =
                     BrowserEngineFactory { tabId, isIncognito ->
-                        AndroidWebViewEngine(this, callbacksFor(tabId), isIncognito, tabId)
+                        AndroidWebViewEngine(this, callbacksFor(tabId), isIncognito)
                     },
                 sessionStore =
                     SharedPreferencesTabSessionStore(
                         getSharedPreferences("skyren.browser.tabs", MODE_PRIVATE),
                     ),
+                incognitoProfileCleaner = incognitoProfileStore,
             )
 
         val restoredTabs = tabManager.snapshots()
@@ -129,9 +128,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (::tabManager.isInitialized) {
-            val privateTabIds = tabManager.snapshots().filter { it.isIncognito }.map { it.id }
+            val hasIncognitoTabs = tabManager.snapshots().any { it.isIncognito }
             tabManager.releaseEngines()
-            privateTabIds.forEach(::clearIncognitoProfile)
+            if (hasIncognitoTabs) incognitoProfileStore.clearProfile()
         }
         super.onDestroy()
     }
@@ -369,20 +368,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun clearIncognitoProfile(tabId: String) {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
-        ProfileStore.getInstance().deleteProfile(INCOGNITO_PROFILE_PREFIX + tabId)
-    }
-
-    private fun clearStaleIncognitoProfiles() {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
-        val store = ProfileStore.getInstance()
-        store
-            .getAllProfileNames()
-            .filter { it.startsWith(INCOGNITO_PROFILE_PREFIX) }
-            .forEach(store::deleteProfile)
-    }
-
     private fun setIncognitoWindow(isIncognito: Boolean) {
         if (isIncognito) {
             window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
@@ -392,11 +377,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun closeTab(tabId: String) {
-        val closingTab = tabManager.snapshots().firstOrNull { it.id == tabId }
         val wasActive = tabManager.activeId() == tabId
         try {
             tabManager.closeTab(tabId)
-            if (closingTab?.isIncognito == true) clearIncognitoProfile(tabId)
             if (tabManager.snapshots().isEmpty()) {
                 openTab()
             } else if (wasActive) {
