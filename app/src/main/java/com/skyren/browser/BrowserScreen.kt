@@ -614,12 +614,17 @@ private fun SavedEntriesDialog(
                             }
                             IconButton(
                                 onClick = {
-                                    if (isBookmarks) onRemoveBookmark(entry.url) else onRemoveHistory(entry.url)
+                                    if (isBookmarks) {
+                                        onRemoveBookmark(entry.url)
+                                    } else {
+                                        onRemoveHistory(entry.url)
+                                    }
                                 },
                             ) {
                                 Icon(
                                     Icons.Default.DeleteOutline,
-                                    contentDescription = if (isBookmarks) "Remover favorito" else "Remover do histórico",
+                                    contentDescription =
+                                        if (isBookmarks) "Remover favorito" else "Remover do histórico",
                                 )
                             }
                         }

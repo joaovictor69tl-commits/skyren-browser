@@ -86,22 +86,37 @@ class BrowserDataStore(
 internal fun normalizeHttpUrl(rawUrl: String): String? {
     val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return null
     val scheme = uri.scheme?.lowercase() ?: return null
-    if (scheme != "http" && scheme != "https") return null
+    if (!isHttpScheme(scheme)) return null
     val host = uri.host?.lowercase()?.takeIf(String::isNotBlank) ?: return null
-    val port = when {
-        scheme == "http" && uri.port == 80 -> -1
-        scheme == "https" && uri.port == 443 -> -1
-        else -> uri.port
-    }
     return buildString {
         append(scheme)
         append("://")
         uri.rawUserInfo?.let { append(it).append('@') }
-        if (host.contains(':') && !host.startsWith("[")) append('[').append(host).append(']') else append(host)
-        if (port >= 0) append(':').append(port)
+        appendNormalizedHost(host)
+        appendNormalizedPort(scheme, uri.port)
         append(uri.rawPath?.ifEmpty { "/" } ?: "/")
         uri.rawQuery?.let { append('?').append(it) }
     }
+}
+
+private fun isHttpScheme(scheme: String): Boolean = scheme == "http" || scheme == "https"
+
+private fun StringBuilder.appendNormalizedHost(host: String) {
+    if (host.contains(':') && !host.startsWith("[")) {
+        append('[').append(host).append(']')
+    } else {
+        append(host)
+    }
+}
+
+private fun StringBuilder.appendNormalizedPort(scheme: String, port: Int) {
+    val normalizedPort =
+        when {
+            scheme == "http" && port == 80 -> -1
+            scheme == "https" && port == 443 -> -1
+            else -> port
+        }
+    if (normalizedPort >= 0) append(':').append(normalizedPort)
 }
 
 internal fun updatedHistoryEntries(

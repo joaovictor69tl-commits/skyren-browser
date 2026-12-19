@@ -222,10 +222,10 @@ class MainActivity : ComponentActivity() {
                 title: String,
             ) {
                 runOnUiThread {
+                    val pageLoadFailed = failedPageLoads.remove(tabId)
                     if (tabManager.snapshots().any { it.id == tabId }) {
                         tabManager.updatePage(tabId, url, title)
                         val isIncognito = tabManager.snapshots().firstOrNull { it.id == tabId }?.isIncognito == true
-                        val pageLoadFailed = failedPageLoads.remove(tabId)
                         if (shouldRecordHistory(isIncognito) && !pageLoadFailed) {
                             dataStore.addHistory(BrowserEntry(url, title))
                         }
@@ -377,7 +377,7 @@ class MainActivity : ComponentActivity() {
         mimeType: String?,
         isIncognito: Boolean,
     ) {
-        if (!url.startsWith("https://") && !url.startsWith("http://")) {
+        if (!isSupportedDownloadUrl(url)) {
             Toast.makeText(
                 this,
                 "Downloads de conteúdo blob/data ainda não são suportados por este navegador.",
@@ -385,56 +385,77 @@ class MainActivity : ComponentActivity() {
             ).show()
             return
         }
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            pendingDownload = PendingDownload(url, userAgent, contentDisposition, mimeType, isIncognito)
-            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            return
-        }
+        if (requestLegacyDownloadPermission(url, userAgent, contentDisposition, mimeType, isIncognito)) return
         try {
-            val fileName =
-                URLUtil
-                    .guessFileName(url, contentDisposition, mimeType)
-                    .substringAfterLast('/')
-                    .replace(Regex("[\\\\/:*?<>|]"), "_")
-                    .trim()
-                    .takeIf { it.isNotBlank() && it != "." && it != ".." }
-                    ?: "download"
-            val request =
-                DownloadManager.Request(url.toUri()).apply {
-                    setTitle(fileName)
-                    setDescription("Baixando pelo SKYREN")
-                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                    setNotificationVisibility(
-                        DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED,
-                    )
-                    setAllowedOverMetered(true)
-                    setAllowedOverRoaming(false)
-                    if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
-                    if (!isIncognito) {
-                        CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
-                    }
-                    if (userAgent.isNotBlank()) addRequestHeader("User-Agent", userAgent)
-                }
+            val fileName = downloadFileName(url, contentDisposition, mimeType)
+            val request = createDownloadRequest(url, userAgent, mimeType, fileName, isIncognito)
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             manager.enqueue(request)
-            val message =
-                if (isIncognito) {
-                    "Download anônimo iniciado. O arquivo ficará na pasta Downloads e o Android exibirá uma notificação."
-                } else {
-                    "Download iniciado: $fileName"
-                }
-            Toast
-                .makeText(
-                    this,
-                    message,
-                    if (isIncognito) Toast.LENGTH_LONG else Toast.LENGTH_SHORT,
-                ).show()
+            showDownloadStarted(fileName, isIncognito)
         } catch (_: Exception) {
             Toast.makeText(this, "Não foi possível iniciar o download.", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun isSupportedDownloadUrl(url: String): Boolean =
+        url.startsWith("https://") || url.startsWith("http://")
+
+    private fun requestLegacyDownloadPermission(
+        url: String,
+        userAgent: String,
+        contentDisposition: String?,
+        mimeType: String?,
+        isIncognito: Boolean,
+    ): Boolean {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return false
+        }
+        pendingDownload = PendingDownload(url, userAgent, contentDisposition, mimeType, isIncognito)
+        storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        return true
+    }
+
+    private fun downloadFileName(url: String, contentDisposition: String?, mimeType: String?): String =
+        URLUtil
+            .guessFileName(url, contentDisposition, mimeType)
+            .substringAfterLast('/')
+            .replace(Regex("[\\\\/:*?<>|]"), "_")
+            .trim()
+            .takeIf { it.isNotBlank() && it != "." && it != ".." }
+            ?: "download"
+
+    private fun createDownloadRequest(
+        url: String,
+        userAgent: String,
+        mimeType: String?,
+        fileName: String,
+        isIncognito: Boolean,
+    ): DownloadManager.Request =
+        DownloadManager.Request(url.toUri()).apply {
+            setTitle(fileName)
+            setDescription("Baixando pelo SKYREN")
+            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            setAllowedOverMetered(true)
+            setAllowedOverRoaming(false)
+            if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
+            if (!isIncognito) {
+                CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+            }
+            if (userAgent.isNotBlank()) addRequestHeader("User-Agent", userAgent)
+        }
+
+    private fun showDownloadStarted(fileName: String, isIncognito: Boolean) {
+        val message =
+            if (isIncognito) {
+                "Download anônimo iniciado. O arquivo ficará na pasta Downloads e o Android exibirá uma notificação."
+            } else {
+                "Download iniciado: $fileName"
+            }
+        Toast.makeText(this, message, if (isIncognito) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
     }
 
     private fun openDownloads() = refreshDownloads()
