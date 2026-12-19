@@ -52,11 +52,11 @@ class AndroidWebViewEngine(
 
     init {
         if (profileName != null) {
-            val supportsProfiles = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
-            if (!supportsProfiles) {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+                WebViewCompat.setProfile(webView, profileName)
+            } else {
                 throw BrowserEngineException("Este WebView não oferece suporte completo ao modo anônimo.")
             }
-            WebViewCompat.setProfile(webView, profileName)
             webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         }
         webView.settings.apply {
@@ -176,7 +176,8 @@ class AndroidWebViewEngine(
         type == WebView.HitTestResult.IMAGE_TYPE ||
             type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
 
-    private fun isHttpUrl(url: String?): Boolean = url?.startsWith("https://") == true || url?.startsWith("http://") == true
+    private fun isHttpUrl(url: String?): Boolean =
+        url?.startsWith("https://") == true || url?.startsWith("http://") == true
 
     override fun load(url: String) = safely("load") { webView.loadUrl(url) }
 

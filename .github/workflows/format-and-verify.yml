@@ -2,12 +2,6 @@ name: Format and verify
 
 on:
   workflow_dispatch:
-    inputs:
-      commit:
-        description: "Commit formatting changes after all verification passes"
-        required: true
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -18,78 +12,51 @@ concurrency:
 
 jobs:
   format-and-verify:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/foundation/hardening' && github.event.repository.fork == false
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: write
       actions: write
     steps:
       - name: Check out current branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
-
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
       - name: Apply ktlint formatting
         run: ./gradlew --no-daemon ktlintFormat
-
-      - name: Save formatting patch and stat
+      - name: Save formatting patch
         if: always()
-        run: |
-          git diff > format.patch
-          git diff --stat > format.stat
-          echo "----- format.stat -----"
-          cat format.stat
-
+        run: git diff > format.patch
+      - name: Test formatting-only comparator
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
       - name: Guard formatting-only changes
-        id: guard
-        continue-on-error: true
         run: python3 .github/scripts/check_format_only.py
-
-      - name: Verify all checks
-        id: verify
-        continue-on-error: true
+      - name: Verify formatted source tree
         run: ./gradlew --no-daemon --continue ktlintCheck detekt lintDebug testDebugUnitTest assembleDebug
-
-      - name: Upload patch and verification reports
+      - name: Upload verification reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: format-and-verify-reports
           path: |
             format.patch
-            format.stat
             app/build/reports/
             build/reports/
           if-no-files-found: warn
           retention-days: 14
-
-      - name: Fail if guard or verification failed
-        if: always()
-        env:
-          GUARD_OUTCOME: ${{ steps.guard.outcome }}
-          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
-        run: |
-          if [ "$GUARD_OUTCOME" != "success" ]; then
-            echo "::error::Formatting-only guard failed."
-            exit 1
-          fi
-          if [ "$VERIFY_OUTCOME" != "success" ]; then
-            echo "::error::One or more verification tasks failed."
-            exit 1
-          fi
-
-      - name: Commit formatting-only changes and trigger Android CI
-        if: ${{ inputs.commit && steps.guard.outcome == 'success' && steps.verify.outcome == 'success' }}
+      - name: Commit formatting-only changes and start Android CI
+        if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: ${{ github.ref_name }}
@@ -102,5 +69,5 @@ jobs:
             exit 0
           fi
           git commit -m "style: apply ktlintFormat (formatting only)"
-          git push origin "HEAD:${BRANCH}"
-          gh workflow run android-ci.yml --ref "${BRANCH}"
+          git push origin "HEAD:$BRANCH"
+          gh workflow run android-ci.yml --ref "$BRANCH"

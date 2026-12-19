@@ -2,13 +2,13 @@ name: Android CI
 
 on:
   push:
-    branches: [ "main", "foundation/hardening" ]
+    branches: ["main", "foundation/hardening"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
@@ -21,8 +21,18 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v6
+      - name: Upload wrapper report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wrapper-reports
+          path: gradle/wrapper/gradle-wrapper.properties
+          if-no-files-found: warn
+          retention-days: 14
 
   static:
     name: Static analysis (Android Lint, ktlint, detekt)
@@ -32,6 +42,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
@@ -41,21 +53,39 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
+      - name: Reject weakened quality gates
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            BASE="$PR_BASE_SHA"
+          else
+            BASE="$(git rev-parse HEAD^)"
+          fi
+          DIFF="$(git diff --unified=0 "$BASE...HEAD" -- '*.kt' '*.kts' '*.yml' '*.yaml' '*.xml')"
+          SUPPRESS_PATTERN='@Sup''press'
+          IGNORE_PATTERN='ignore''Failures'
+          ABORT_PATTERN='abort''OnError'
+          if printf '%s\n' "$DIFF" | grep -E "^\\+[^+].*($SUPPRESS_PATTERN|$IGNORE_PATTERN[[:space:]]*=[[:space:]]*true|$ABORT_PATTERN[[:space:]]*=[[:space:]]*false)"; then
+            echo "::error::The change weakens a required quality gate."
+            exit 1
+          fi
+          CHANGED="$(git diff --name-only "$BASE...HEAD")"
+          if printf '%s\n' "$CHANGED" | grep -E '(^|/)(detekt-baseline\.xml|baseline\.xml)$'; then
+            echo "::error::Changing a Detekt baseline is prohibited."
+            exit 1
+          fi
+          echo "Quality-gate diff guard: PASSED"
       - name: Format Kotlin sources
         run: ./gradlew --no-daemon ktlintFormat
-      - name: Commit formatting corrections
-        if: github.event_name != 'pull_request'
-        run: |
-          if ! git diff --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -u
-            git commit -m "style: apply ktlint formatting"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          else
-            echo "No formatting changes to commit."
-          fi
-      - name: Run all static analysis checks
+      - name: Guard formatting-only changes
+        run: python3 .github/scripts/check_format_only.py
+      - name: Test formatting guard
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+      - name: Run static analysis
         run: ./gradlew --no-daemon --continue ktlintCheck detekt lintDebug
       - name: Upload static analysis reports
         if: always()
@@ -100,7 +130,7 @@ jobs:
 
   assemble:
     name: Assemble debug (CI validation artifact only)
-    needs: [ wrapper, static, test ]
+    needs: [wrapper, static, test]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -117,14 +147,44 @@ jobs:
           cache-provider: basic
       - name: Assemble debug APK
         run: ./gradlew --no-daemon assembleDebug
-      - name: Upload internal CI APK and build reports
+      - name: Upload assemble reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: assemble-reports
+          path: |
+            app/build/reports/
+            app/build/outputs/logs/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload internal CI APK
         if: success()
         uses: actions/upload-artifact@v7
         with:
           name: skyren-debug-ci-only
-          path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/reports/
-            app/build/outputs/logs/
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+  required-checks:
+    name: Required checks
+    if: always()
+    needs: [wrapper, static, test, assemble]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every CI job to succeed
+        env:
+          WRAPPER_RESULT: ${{ needs.wrapper.result }}
+          STATIC_RESULT: ${{ needs.static.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          ASSEMBLE_RESULT: ${{ needs.assemble.result }}
+        run: |
+          echo "wrapper=$WRAPPER_RESULT"
+          echo "static=$STATIC_RESULT"
+          echo "test=$TEST_RESULT"
+          echo "assemble=$ASSEMBLE_RESULT"
+          if [[ "$WRAPPER_RESULT" != "success" || "$STATIC_RESULT" != "success" || "$TEST_RESULT" != "success" || "$ASSEMBLE_RESULT" != "success" ]]; then
+            echo "::error::At least one required job did not succeed."
+            exit 1
+          fi
+          echo "All four required jobs succeeded."

@@ -32,7 +32,7 @@ android {
     }
 
     lint {
-        abortOnError = false
+        abortOnError = true
         warningsAsErrors = true
         checkReleaseBuilds = true
         // Target API 37 is deferred until Android 17 runtime behavior is tested on the Stage 9 matrix.
@@ -50,7 +50,7 @@ kotlin {
 }
 
 ktlint {
-    ignoreFailures.set(true)
+    ignoreFailures.set(false)
 }
 
 detekt {
