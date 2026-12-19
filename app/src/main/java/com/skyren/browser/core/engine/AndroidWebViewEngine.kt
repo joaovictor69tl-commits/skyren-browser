@@ -164,14 +164,14 @@ class AndroidWebViewEngine(
 
     private fun createWebView(context: android.content.Context): WebView {
         if (!isIncognito) return WebView(context)
-        if (!isIncognitoModeAvailable(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             throw BrowserEngineException(INCOGNITO_UNAVAILABLE_MESSAGE)
         }
         val view = WebView(context)
         try {
             WebViewCompat.setProfile(view, INCOGNITO_PROFILE_NAME)
             view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        } catch (failure: RuntimeException) {
+        } catch (failure: UnsupportedOperationException) {
             view.destroy()
             throw BrowserEngineException(INCOGNITO_UNAVAILABLE_MESSAGE, failure)
         }

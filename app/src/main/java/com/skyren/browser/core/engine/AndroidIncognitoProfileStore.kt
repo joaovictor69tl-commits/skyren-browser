@@ -8,7 +8,7 @@ import java.util.logging.Logger
 /** Deletes only the dedicated private profile; it never touches the default WebView profile. */
 class AndroidIncognitoProfileStore : IncognitoProfileCleaner {
     override fun clearProfile() {
-        if (!isIncognitoModeAvailable(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             return
         }
 
