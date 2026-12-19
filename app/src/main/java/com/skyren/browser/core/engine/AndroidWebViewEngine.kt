@@ -131,7 +131,7 @@ class AndroidWebViewEngine(
             }
         webView.setDownloadListener(
             DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-                if (url.startsWith("https://") || url.startsWith("http://")) {
+                if (url.isNotBlank()) {
                     callbacks.onDownloadRequested(url, userAgent, contentDisposition, mimeType)
                 }
             },

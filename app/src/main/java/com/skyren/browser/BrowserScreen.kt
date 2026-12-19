@@ -88,6 +88,7 @@ internal fun SkyrenBrowserScreen(
     onOpenDownloads: () -> Unit,
     onOpenDownload: (Long) -> Unit,
     onRefreshDownloads: () -> Unit,
+    onCancelDownload: (Long) -> Unit,
     onOpenSavedEntry: (BrowserEntry) -> Unit,
     onClearHistory: () -> Unit,
     onAddressChange: (String) -> Unit,
@@ -168,6 +169,7 @@ internal fun SkyrenBrowserScreen(
             { showDownloads = false },
             onOpenDownload,
             onRefreshDownloads,
+            onCancelDownload,
             savedList,
             bookmarks,
             history,
@@ -455,6 +457,7 @@ private fun BrowserDialogs(
     onDismissDownloads: () -> Unit,
     onOpenDownload: (Long) -> Unit,
     onRefreshDownloads: () -> Unit,
+    onCancelDownload: (Long) -> Unit,
     savedList: String?,
     bookmarks: List<BrowserEntry>,
     history: List<BrowserEntry>,
@@ -463,7 +466,7 @@ private fun BrowserDialogs(
     onRemoveBookmark: (String) -> Unit,
 ) {
     if (showDownloads) {
-        DownloadListDialog(downloads, onDismissDownloads, onOpenDownload, onRefreshDownloads)
+        DownloadListDialog(downloads, onDismissDownloads, onOpenDownload, onRefreshDownloads, onCancelDownload)
     }
     if (savedList != null) {
         SavedEntriesDialog(
@@ -477,24 +480,53 @@ private fun BrowserDialogs(
     }
 }
 
+internal fun downloadStatusLabel(status: Int, reason: Int): String =
+    when (status) {
+        DownloadManager.STATUS_SUCCESSFUL -> "Concluído"
+        DownloadManager.STATUS_FAILED -> "Falhou: ${downloadFailureReason(reason)}"
+        DownloadManager.STATUS_PAUSED -> "Pausado: ${downloadPauseReason(reason)}"
+        DownloadManager.STATUS_PENDING -> "Na fila"
+        else -> "Baixando"
+    }
+
+private fun downloadFailureReason(reason: Int): String =
+    when (reason) {
+        DownloadManager.ERROR_FILE_ERROR -> "erro ao gravar arquivo"
+        DownloadManager.ERROR_UNHANDLED_HTTP_CODE -> "resposta HTTP não aceita"
+        DownloadManager.ERROR_HTTP_DATA_ERROR -> "erro ao receber dados"
+        DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "redirecionamentos demais"
+        DownloadManager.ERROR_INSUFFICIENT_SPACE -> "espaço insuficiente"
+        DownloadManager.ERROR_DEVICE_NOT_FOUND -> "armazenamento indisponível"
+        DownloadManager.ERROR_CANNOT_RESUME -> "não foi possível retomar"
+        else -> "erro desconhecido ($reason)"
+    }
+
+private fun downloadPauseReason(reason: Int): String =
+    when (reason) {
+        DownloadManager.PAUSED_WAITING_TO_RETRY -> "tentando novamente"
+        DownloadManager.PAUSED_WAITING_FOR_NETWORK -> "aguardando rede"
+        DownloadManager.PAUSED_QUEUED_FOR_WIFI -> "aguardando Wi-Fi"
+        else -> "pausado"
+    }
+
 internal data class BrowserDownload(
     val id: Long,
     val title: String,
     val status: Int,
     val downloadedBytes: Long,
     val totalBytes: Long,
+    val reason: Int = 0,
 ) {
     val progress: Int
         get() = if (totalBytes > 0) ((downloadedBytes * DOWNLOAD_PROGRESS_COMPLETE) / totalBytes).toInt() else 0
 
     val statusLabel: String
-        get() =
-            when (status) {
-                DownloadManager.STATUS_SUCCESSFUL -> "Concluído"
-                DownloadManager.STATUS_FAILED -> "Falhou"
-                DownloadManager.STATUS_PAUSED -> "Pausado"
-                else -> "Baixando"
-            }
+        get() = downloadStatusLabel(status, reason)
+
+    val canCancel: Boolean
+        get() = status == DownloadManager.STATUS_PENDING ||
+            status == DownloadManager.STATUS_RUNNING ||
+            status == DownloadManager.STATUS_PAUSED
 }
 
 @Composable
@@ -503,6 +535,7 @@ private fun DownloadListDialog(
     onDismiss: () -> Unit,
     onOpenDownload: (Long) -> Unit,
     onRefresh: () -> Unit,
+    onCancelDownload: (Long) -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -527,6 +560,11 @@ private fun DownloadListDialog(
                             LinearProgressIndicator(
                                 progress = { item.progress / DOWNLOAD_PROGRESS_COMPLETE.toFloat() },
                             )
+                        }
+                        if (item.canCancel) {
+                            TextButton(onClick = { onCancelDownload(item.id) }) {
+                                Text("Cancelar download")
+                            }
                         }
                         HorizontalDivider()
                     }

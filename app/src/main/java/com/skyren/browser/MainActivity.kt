@@ -2,6 +2,8 @@ package com.skyren.browser
 
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Context
 import android.content.Intent
 import android.database.Cursor
@@ -23,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.webkit.WebViewFeature
 import com.skyren.browser.core.data.BrowserDataStore
@@ -58,6 +61,13 @@ class MainActivity : ComponentActivity() {
     private var canGoForward by mutableStateOf(false)
     private var errorMessage by mutableStateOf<String?>(null)
     private var downloads by mutableStateOf<List<BrowserDownload>>(emptyList())
+    private var downloadReceiverRegistered = false
+    private val downloadReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (::tabManager.isInitialized) refreshDownloads()
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -117,6 +127,7 @@ class MainActivity : ComponentActivity() {
                     onOpenDownloads = ::openDownloads,
                     onOpenDownload = ::openDownloadedFile,
                     onRefreshDownloads = ::refreshDownloads,
+                    onCancelDownload = ::cancelDownload,
                     onOpenSavedEntry = { loadInActiveTab(it.url) },
                     onClearHistory = {
                         dataStore.clearHistory()
@@ -134,6 +145,27 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!downloadReceiverRegistered) {
+            ContextCompat.registerReceiver(
+                this,
+                downloadReceiver,
+                IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            downloadReceiverRegistered = true
+        }
+    }
+
+    override fun onStop() {
+        if (downloadReceiverRegistered) {
+            unregisterReceiver(downloadReceiver)
+            downloadReceiverRegistered = false
+        }
+        super.onStop()
     }
 
     override fun onDestroy() {
@@ -316,13 +348,23 @@ class MainActivity : ComponentActivity() {
         mimeType: String?,
         isIncognito: Boolean,
     ) {
+        if (!url.startsWith("https://") && !url.startsWith("http://")) {
+            Toast.makeText(
+                this,
+                "Downloads de conteúdo blob/data ainda não são suportados por este navegador.",
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
         try {
             val fileName =
                 URLUtil
                     .guessFileName(url, contentDisposition, mimeType)
                     .substringAfterLast('/')
                     .replace(Regex("[\\\\/:*?<>|]"), "_")
-                    .ifBlank { "download" }
+                    .trim()
+                    .takeIf { it.isNotBlank() && it != "." && it != ".." }
+                    ?: "download"
             val request =
                 DownloadManager.Request(url.toUri()).apply {
                     setTitle(fileName)
@@ -360,6 +402,16 @@ class MainActivity : ComponentActivity() {
 
     private fun openDownloads() = refreshDownloads()
 
+    private fun cancelDownload(downloadId: Long) {
+        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        if (manager.remove(downloadId) > 0) {
+            Toast.makeText(this, "Download cancelado.", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "Não foi possível cancelar este download.", Toast.LENGTH_SHORT).show()
+        }
+        refreshDownloads()
+    }
+
     private fun refreshDownloads() {
         val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         downloads = manager.query(DownloadManager.Query()).use(::readDownloads)
@@ -378,7 +430,8 @@ class MainActivity : ComponentActivity() {
         val status = getInt(getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
         val downloaded = getLong(getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
         val total = getLong(getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-        return BrowserDownload(id, title, status, downloaded, total)
+        val reason = getInt(getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+        return BrowserDownload(id, title, status, downloaded, total, reason)
     }
 
     private fun openDownloadedFile(downloadId: Long) {
