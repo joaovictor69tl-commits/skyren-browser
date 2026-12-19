@@ -25,8 +25,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.core.net.toUri
 import com.skyren.browser.core.engine.AndroidIncognitoProfileStore
+import com.skyren.browser.core.engine.INCOGNITO_UNAVAILABLE_MESSAGE
+import com.skyren.browser.core.engine.isIncognitoModeAvailable
 import com.skyren.browser.core.data.BrowserDataStore
 import com.skyren.browser.core.data.BrowserEntry
+import androidx.webkit.WebViewFeature
+import com.skyren.browser.core.data.canSaveBookmark
+import com.skyren.browser.core.data.shouldRecordHistory
 import com.skyren.browser.core.engine.AndroidWebViewEngine
 import com.skyren.browser.core.engine.BrowserEngineFactory
 import com.skyren.browser.core.search.BrowserInputResolver
@@ -40,6 +45,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var tabManager: BrowserTabManager
     private lateinit var dataStore: BrowserDataStore
     private val incognitoProfileStore = AndroidIncognitoProfileStore()
+    private val incognitoAvailable by lazy {
+        isIncognitoModeAvailable(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+    }
     private var activeEngine by mutableStateOf<AndroidWebViewEngine?>(null)
     private var uiRevision by mutableIntStateOf(0)
     private var address by mutableStateOf(HOME_URL)
@@ -91,6 +99,7 @@ class MainActivity : ComponentActivity() {
                 SkyrenBrowserScreen(
                     tabs = currentTabs,
                     activeTabId = tabManager.activeId(),
+                    incognitoAvailable = incognitoAvailable,
                     activeEngine = activeEngine,
                     address = address,
                     pageTitle = pageTitle,
@@ -155,7 +164,8 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     if (tabManager.snapshots().any { it.id == tabId }) {
                         tabManager.updatePage(tabId, url, title)
-                        if (tabManager.snapshots().firstOrNull { it.id == tabId }?.isIncognito != true) {
+                        val isIncognito = tabManager.snapshots().firstOrNull { it.id == tabId }?.isIncognito == true
+                        if (shouldRecordHistory(isIncognito)) {
                             dataStore.addHistory(BrowserEntry(url, title))
                         }
                     }
@@ -252,10 +262,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openTab(isIncognito: Boolean = false) {
+        if (isIncognito && !incognitoAvailable) {
+            errorMessage = INCOGNITO_UNAVAILABLE_MESSAGE
+            return
+        }
+        if (isIncognito) setIncognitoWindow(true)
         try {
             val tab = tabManager.openTab(HOME_URL, isIncognito)
             activateTab(tab.id)
         } catch (failure: com.skyren.browser.core.engine.BrowserEngineException) {
+            updateIncognitoWindow()
             errorMessage = failure.message ?: "Não foi possível abrir uma nova aba."
         }
     }
@@ -265,7 +281,7 @@ class MainActivity : ComponentActivity() {
             val engine = tabManager.activate(tabId) as AndroidWebViewEngine
             activeEngine = engine
             val tab = tabManager.snapshots().first { it.id == tabId }
-            setIncognitoWindow(tab.isIncognito)
+            updateIncognitoWindow()
             address = tab.url
             pageTitle = tab.title.ifBlank { "Nova aba" }
             errorMessage = null
@@ -283,7 +299,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toggleBookmark() {
-        if (tabManager.snapshots().firstOrNull { it.id == tabManager.activeId() }?.isIncognito != true &&
+        val isIncognito = tabManager.snapshots().firstOrNull { it.id == tabManager.activeId() }?.isIncognito == true
+        if (canSaveBookmark(isIncognito) &&
             (address.startsWith("http://") || address.startsWith("https://"))
         ) {
             dataStore.toggleBookmark(BrowserEntry(address, pageTitle))
@@ -323,7 +340,17 @@ class MainActivity : ComponentActivity() {
                 }
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             manager.enqueue(request)
-            Toast.makeText(this, "Download iniciado: $fileName", Toast.LENGTH_SHORT).show()
+            val message =
+                if (isIncognito) {
+                    "Download anônimo iniciado. O arquivo ficará na pasta Downloads e o Android exibirá uma notificação."
+                } else {
+                    "Download iniciado: $fileName"
+                }
+            Toast.makeText(
+                this,
+                message,
+                if (isIncognito) Toast.LENGTH_LONG else Toast.LENGTH_SHORT,
+            ).show()
         } catch (_: Exception) {
             Toast.makeText(this, "Não foi possível iniciar o download.", Toast.LENGTH_LONG).show()
         }
@@ -368,6 +395,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun updateIncognitoWindow() {
+        setIncognitoWindow(tabManager.snapshots().any { it.isIncognito })
+    }
+
     private fun setIncognitoWindow(isIncognito: Boolean) {
         if (isIncognito) {
             window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
@@ -377,9 +408,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun closeTab(tabId: String) {
+        updateIncognitoWindow()
         val wasActive = tabManager.activeId() == tabId
         try {
             tabManager.closeTab(tabId)
+            updateIncognitoWindow()
             if (tabManager.snapshots().isEmpty()) {
                 openTab()
             } else if (wasActive) {

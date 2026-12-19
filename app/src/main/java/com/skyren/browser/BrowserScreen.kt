@@ -71,6 +71,7 @@ private val DOWNLOAD_ITEM_SPACING = 8.dp
 internal fun SkyrenBrowserScreen(
     tabs: List<BrowserTabSnapshot>,
     activeTabId: String?,
+    incognitoAvailable: Boolean,
     activeEngine: AndroidWebViewEngine?,
     address: String,
     pageTitle: String,
@@ -104,6 +105,7 @@ internal fun SkyrenBrowserScreen(
     var browserMenuExpanded by remember { mutableStateOf(false) }
     var savedList by remember { mutableStateOf<String?>(null) }
     var showDownloads by remember { mutableStateOf(false) }
+    var showIncognitoInfo by remember { mutableStateOf(false) }
 
     BackHandler(enabled = canGoBack) { onBack() }
     Column(
@@ -112,6 +114,7 @@ internal fun SkyrenBrowserScreen(
     ) {
         BrowserHeader(
             activeTabIsIncognito = tabs.firstOrNull { it.id == activeTabId }?.isIncognito == true,
+            incognitoAvailable = incognitoAvailable,
             isBookmarked = isBookmarked,
             searchEngine = searchEngine,
             searchMenuExpanded = searchMenuExpanded,
@@ -120,7 +123,10 @@ internal fun SkyrenBrowserScreen(
             onBrowserMenuExpandedChange = { browserMenuExpanded = it },
             onSearchEngineChange = { searchEngine = it },
             onToggleBookmark = onToggleBookmark,
-            onNewIncognitoTab = onNewIncognitoTab,
+            onNewIncognitoTab = {
+                onNewIncognitoTab()
+                showIncognitoInfo = true
+            },
             onShowBookmarks = { savedList = "Favoritos" },
             onShowDownloads = {
                 onOpenDownloads()
@@ -153,6 +159,9 @@ internal fun SkyrenBrowserScreen(
         )
         BrowserLoadingIndicator(isLoading)
         BrowserWebView(activeEngine, activeTabId)
+        if (showIncognitoInfo) {
+            IncognitoPrivacyDialog(onDismiss = { showIncognitoInfo = false })
+        }
         BrowserDialogs(
             showDownloads,
             downloads,
@@ -181,6 +190,7 @@ internal fun SkyrenBrowserScreen(
 @Composable
 private fun BrowserHeader(
     activeTabIsIncognito: Boolean,
+    incognitoAvailable: Boolean,
     isBookmarked: Boolean,
     searchEngine: SearchEngine,
     searchMenuExpanded: Boolean,
@@ -222,7 +232,16 @@ private fun BrowserHeader(
                 },
             )
             DropdownMenuItem(
-                text = { Text("Nova aba anônima") },
+                text = {
+                    Text(
+                        if (incognitoAvailable) {
+                            "Nova aba anônima"
+                        } else {
+                            "Modo anônimo indisponível neste dispositivo"
+                        },
+                    )
+                },
+                enabled = incognitoAvailable,
                 onClick = {
                     onNewIncognitoTab()
                     onBrowserMenuExpandedChange(false)
@@ -410,6 +429,23 @@ private fun ColumnScope.BrowserWebView(
             }
         }
     }
+}
+
+@Composable
+private fun IncognitoPrivacyDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Limites do modo anônimo") },
+        text = {
+            Text(
+                "O modo anônimo não oculta sua atividade da operadora, da rede Wi-Fi ou dos sites que você visita. " +
+                    "Arquivos baixados continuam na pasta Downloads e podem gerar notificações do sistema.",
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Entendi") }
+        },
+    )
 }
 
 @Composable
