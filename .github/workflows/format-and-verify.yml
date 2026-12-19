@@ -1,6 +1,8 @@
 name: Format and verify
 
 on:
+  push:
+    branches: ["foundation/hardening"]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +14,7 @@ concurrency:
 
 jobs:
   format-and-verify:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/foundation/hardening' && github.event.repository.fork == false
+    if: github.ref == 'refs/heads/foundation/hardening' && github.event.repository.fork == false
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
