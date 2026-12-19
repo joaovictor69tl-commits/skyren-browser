@@ -60,7 +60,6 @@ import com.skyren.browser.core.engine.AndroidWebViewEngine
 import com.skyren.browser.core.search.SearchEngine
 import com.skyren.browser.core.tabs.BrowserTabSnapshot
 
-
 internal val SkyrenBackground = Color(0xFF101012)
 internal val SkyrenAccent = Color(0xFFB32635)
 private const val DOWNLOAD_PROGRESS_COMPLETE = 100
@@ -328,7 +327,10 @@ private fun BrowserTabStrip(
     }
 }
 
-private fun tabSurfaceColor(isIncognito: Boolean, selected: Boolean): Color =
+private fun tabSurfaceColor(
+    isIncognito: Boolean,
+    selected: Boolean,
+): Color =
     when {
         isIncognito -> Color(0xFF34232B)
         selected -> Color(0xFF382027)
@@ -390,7 +392,10 @@ private fun BrowserLoadingIndicator(isLoading: Boolean) {
 }
 
 @Composable
-private fun ColumnScope.BrowserWebView(activeEngine: AndroidWebViewEngine?, activeTabId: String?) {
+private fun ColumnScope.BrowserWebView(
+    activeEngine: AndroidWebViewEngine?,
+    activeTabId: String?,
+) {
     Surface(
         modifier = Modifier.fillMaxWidth().weight(1f),
         shape = RoundedCornerShape(17.dp),
