@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Token-aware guard for ktlintFormat-only changes."""
+"""Reject semantic edits made by ktlintFormat."""
 
 from __future__ import annotations
 
@@ -9,81 +9,72 @@ import sys
 from pathlib import Path
 
 TOKEN_RE = re.compile(
-    r'(?P<WS>\s+)|(?P<COMMENT>//[^\n]*|/\*.*?\*/)|'
-    r'(?P<RAW>""".*?""")|(?P<STRING>"(?:\\.|[^"\\])*")|'
-    r"(?P<CHAR>'(?:\\.|[^'\\])*')|(?P<ID>[A-Za-z_][A-Za-z0-9_]*)|"
-    r'(?P<NUMBER>\d[\w.]*)|(?P<OP>===|!==|==|!=|<=|>=|&&|\|\||'
-    r'->|::|\.\.|\?\.|\?:|!!|\+\+|--|\+=|-=|\*=|/=|%=|<<|>>)|'
+    r'(?P<WS>\s+)|'
+    r'(?P<LINE_COMMENT>//[^\n]*)|'
+    r'(?P<BLOCK_COMMENT>/\*.*?\*/)|'
+    r'(?P<RAW_STRING>""".*?""")|'
+    r'(?P<STRING>"(?:\\.|[^"\\])*")|'
+    r"(?P<CHAR>'(?:\\.|[^'\\])*')|"
+    r'(?P<BACKTICK>\x60[^\x60]*\x60)|'
+    r'(?P<IDENT>[A-Za-z_][A-Za-z0-9_]*)|'
+    r'(?P<NUMBER>\d[\w.]*)|'
+    r'(?P<OP>===|!==|==|!=|<=|>=|&&|\|\||->|::|\.\.|\?\.|\?:|!!|\+\+|--|\+=|-=|\*=|/=|%=|<<|>>)|'
     r'(?P<PUNCT>.)',
     re.DOTALL,
 )
-IMPORT_RE = re.compile(r'^\s*import\s+([^\s]+(?:\s+as\s+[^\s]+)?)\s*(?://(.*))?$')
+IMPORT_LINE = re.compile(r"^\s*import\s+")
 
 
 def tokenize(source: str) -> list[tuple[str, str]]:
-    result = []
+    """Return significant Kotlin tokens; literal and comment text stays exact."""
+    tokens = []
     for match in TOKEN_RE.finditer(source):
         kind = match.lastgroup
         if kind != "WS":
-            result.append((kind or "PUNCT", match.group()))
+            tokens.append((kind or "PUNCT", match.group()))
+    return tokens
+
+
+def without_trailing_commas(tokens: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    result = []
+    for index, token in enumerate(tokens):
+        if token[1] == ",":
+            following = index + 1
+            while following < len(tokens) and tokens[following][0] in {
+                "LINE_COMMENT",
+                "BLOCK_COMMENT",
+            }:
+                following += 1
+            if following < len(tokens) and tokens[following][1] in {")", "]", "}"}:
+                continue
+        result.append(token)
     return result
 
 
-def split_imports(source: str) -> tuple[list[str], str, list[str]]:
-    imports: list[str] = []
-    body: list[str] = []
-    import_comments: list[str] = []
+def canonical_tokens(source: str) -> list[tuple[str, str]]:
+    """Ignore whitespace, import ordering, and trailing commas only."""
+    import_lines = []
+    body_lines = []
     for line in source.splitlines():
-        match = IMPORT_RE.match(line)
-        if not match:
-            body.append(line)
-            continue
-        imports.append(match.group(1))
-        comment = match.group(2)
-        if comment is not None:
-            import_comments.append("//" + comment)
-            body.append("//" + comment)
+        if IMPORT_LINE.match(line):
+            import_lines.append(tokenize(line))
+            body_lines.append("")
         else:
-            body.append("")
-    return imports, "\n".join(body), import_comments
+            body_lines.append(line)
 
-
-def import_name(declaration: str) -> str | None:
-    if declaration.endswith(".*"):
-        return None
-    if " as " in declaration:
-        return declaration.rsplit(" as ", 1)[1]
-    return declaration.rsplit(".", 1)[-1]
+    canonical_imports = sorted(
+        (tuple(without_trailing_commas(tokens)) for tokens in import_lines),
+        key=repr,
+    )
+    body_tokens = without_trailing_commas(tokenize("\n".join(body_lines)))
+    return [
+        ("IMPORT_BLOCK", repr(canonical_imports)),
+        *body_tokens,
+    ]
 
 
 def equivalent(original: str, formatted: str) -> bool:
-    original_imports, original_body, original_comments = split_imports(original)
-    formatted_imports, formatted_body, formatted_comments = split_imports(formatted)
-
-    # Imports may be reordered or unused imports may be removed by ktlintFormat.
-    # Added or rewritten imports are not formatting-only changes.
-    original_set = set(original_imports)
-    formatted_set = set(formatted_imports)
-    if not formatted_set.issubset(original_set):
-        return False
-
-    original_body_tokens = tokenize(original_body)
-    for removed in original_set - formatted_set:
-        name = import_name(removed)
-        if name is None:
-            return False
-        for index, (kind, value) in enumerate(original_body_tokens):
-            if kind != "ID" or value != name:
-                continue
-            previous = original_body_tokens[index - 1][1] if index > 0 else None
-            following = original_body_tokens[index + 1][1] if index + 1 < len(original_body_tokens) else None
-            if previous != "." or following == "(":
-                return False
-
-    # Comments, including comments attached to imports, remain exact and ordered.
-    if original_comments != formatted_comments:
-        return False
-    return tokenize(original_body) == tokenize(formatted_body)
+    return canonical_tokens(original) == canonical_tokens(formatted)
 
 
 def git(*args: str) -> str:
@@ -97,6 +88,7 @@ def main() -> int:
         print("(none)")
         print("Formatting-only guard: PASSED")
         return 0
+
     failed = False
     for name in paths:
         print(f"- {name}")
@@ -114,6 +106,7 @@ def main() -> int:
             continue
         print("  OK: formatting-only change" if matches else "  ERROR: non-formatting token change")
         failed = failed or not matches
+
     print("Formatting-only guard: " + ("FAILED" if failed else "PASSED"))
     return 1 if failed else 0
 

@@ -1,19 +1,7 @@
 package com.skyren.browser
 
 import android.app.DownloadManager
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.database.Cursor
-import android.os.Bundle
-import android.os.Environment
-import android.view.WindowManager
-import android.webkit.CookieManager
-import android.webkit.URLUtil
-import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -55,11 +43,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -69,19 +55,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.net.toUri
-import androidx.webkit.ProfileStore
-import androidx.webkit.WebViewFeature
-import com.skyren.browser.core.data.BrowserDataStore
 import com.skyren.browser.core.data.BrowserEntry
 import com.skyren.browser.core.engine.AndroidWebViewEngine
-import com.skyren.browser.core.engine.BrowserEngineFactory
-import com.skyren.browser.core.search.BrowserInputResolver
-import com.skyren.browser.core.search.BrowserInputResult
 import com.skyren.browser.core.search.SearchEngine
-import com.skyren.browser.core.tabs.BrowserTabManager
 import com.skyren.browser.core.tabs.BrowserTabSnapshot
-import com.skyren.browser.core.tabs.SharedPreferencesTabSessionStore
 
 
 internal val SkyrenBackground = Color(0xFF101012)
