@@ -124,6 +124,10 @@ class MainActivity : ComponentActivity() {
                     isBookmarked = dataStore.isBookmarked(address),
                     onToggleBookmark = ::toggleBookmark,
                     onRemoveBookmark = ::removeBookmark,
+                    onRemoveHistory = { url ->
+                        dataStore.removeHistory(url)
+                        uiRevision += 1
+                    },
                     downloads = downloads,
                     onOpenDownloads = ::openDownloads,
                     onOpenDownload = ::openDownloadedFile,

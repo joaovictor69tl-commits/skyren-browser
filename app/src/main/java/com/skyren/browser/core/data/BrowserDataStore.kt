@@ -34,6 +34,11 @@ class BrowserDataStore(
         if (updated != history()) writeEntries(KEY_HISTORY, updated)
     }
 
+    fun removeHistory(url: String) {
+        val updated = withoutHistoryEntry(history(), url)
+        if (updated != history()) writeEntries(KEY_HISTORY, updated)
+    }
+
     fun clearHistory() {
         preferences.edit { remove(KEY_HISTORY) }
     }
@@ -119,4 +124,12 @@ internal fun toggledBookmarkEntries(
     if (remaining.size != existing.size) return remaining to false
     val host = URI(normalized).host.orEmpty()
     return (listOf(BrowserEntry(normalized, newEntry.title.ifBlank { host })) + existing) to true
+}
+
+internal fun withoutHistoryEntry(
+    existing: List<BrowserEntry>,
+    url: String,
+): List<BrowserEntry> {
+    val normalized = normalizeHttpUrl(url) ?: return existing
+    return existing.filterNot { normalizeHttpUrl(it.url) == normalized }
 }

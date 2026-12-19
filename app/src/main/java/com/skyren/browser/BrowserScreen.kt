@@ -85,6 +85,7 @@ internal fun SkyrenBrowserScreen(
     isBookmarked: Boolean,
     onToggleBookmark: () -> Unit,
     onRemoveBookmark: (String) -> Unit,
+    onRemoveHistory: (String) -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenDownload: (Long) -> Unit,
     onRefreshDownloads: () -> Unit,
@@ -179,6 +180,7 @@ internal fun SkyrenBrowserScreen(
                 savedList = null
             },
             onRemoveBookmark,
+            onRemoveHistory,
         )
         Text(
             text = pageTitle,
@@ -584,6 +586,7 @@ private fun SavedEntriesDialog(
     onDismiss: () -> Unit,
     onOpenEntry: (BrowserEntry) -> Unit,
     onRemoveBookmark: (String) -> Unit,
+    onRemoveHistory: (String) -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -607,13 +610,15 @@ private fun SavedEntriesDialog(
                                     Text(entry.url, maxLines = 1, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
-                            if (isBookmarks) {
-                                IconButton(onClick = { onRemoveBookmark(entry.url) }) {
-                                    Icon(
-                                        Icons.Default.DeleteOutline,
-                                        contentDescription = "Remover favorito",
-                                    )
-                                }
+                            IconButton(
+                                onClick = {
+                                    if (isBookmarks) onRemoveBookmark(entry.url) else onRemoveHistory(entry.url)
+                                },
+                            ) {
+                                Icon(
+                                    Icons.Default.DeleteOutline,
+                                    contentDescription = if (isBookmarks) "Remover favorito" else "Remover do histórico",
+                                )
                             }
                         }
                     }

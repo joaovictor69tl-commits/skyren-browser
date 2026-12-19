@@ -77,4 +77,16 @@ class BrowserDataStoreTest {
     fun bookmarksRejectInvalidSchemes() {
         assertNull(toggledBookmarkEntries(emptyList(), BrowserEntry("javascript:alert(1)", "Bad")))
     }
+
+    @Test
+    fun historyItemCanBeRemovedByNormalizedUrl() {
+        val entries = listOf(
+            BrowserEntry("https://example.com:443/#new", "Example"),
+            BrowserEntry("https://other.example", "Other"),
+        )
+        assertEquals(
+            listOf(BrowserEntry("https://other.example", "Other")),
+            withoutHistoryEntry(entries, "https://EXAMPLE.com"),
+        )
+    }
 }
