@@ -177,7 +177,10 @@ class AndroidWebViewEngine(
             type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
 
     private fun isHttpUrl(url: String?): Boolean =
-        url?.substringBefore("://") in setOf("http", "https")
+        when (url?.substringBefore("://")) {
+            "http", "https" -> true
+            else -> false
+        }
 
     override fun load(url: String) = safely("load") { webView.loadUrl(url) }
 
