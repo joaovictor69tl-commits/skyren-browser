@@ -1,12 +1,15 @@
 package com.skyren.browser
 
+import android.Manifest
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
 import android.database.Cursor
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.view.WindowManager
@@ -14,6 +17,7 @@ import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.Search
@@ -61,6 +65,23 @@ class MainActivity : ComponentActivity() {
     private var canGoForward by mutableStateOf(false)
     private var errorMessage by mutableStateOf<String?>(null)
     private var downloads by mutableStateOf<List<BrowserDownload>>(emptyList())
+    private var pendingDownload: PendingDownload? = null
+    private val storagePermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val request = pendingDownload
+            pendingDownload = null
+            if (granted && request != null) {
+                enqueueDownload(
+                    request.url,
+                    request.userAgent,
+                    request.contentDisposition,
+                    request.mimeType,
+                    request.isIncognito,
+                )
+            } else if (request != null) {
+                Toast.makeText(this, "Permissão necessária para salvar em Downloads.", Toast.LENGTH_LONG).show()
+            }
+        }
     private val failedPageLoads = mutableSetOf<String>()
     private var downloadReceiverRegistered = false
     private val downloadReceiver =
@@ -213,7 +234,7 @@ class MainActivity : ComponentActivity() {
                         address = url
                         pageTitle = title.ifBlank { url }
                         isLoading = false
-                        errorMessage = null
+                        if (!pageLoadFailed) errorMessage = null
                         syncNavigationState()
                     }
                     uiRevision += 1
@@ -364,6 +385,14 @@ class MainActivity : ComponentActivity() {
             ).show()
             return
         }
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingDownload = PendingDownload(url, userAgent, contentDisposition, mimeType, isIncognito)
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            return
+        }
         try {
             val fileName =
                 URLUtil
@@ -488,3 +517,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+private data class PendingDownload(
+    val url: String,
+    val userAgent: String,
+    val contentDisposition: String?,
+    val mimeType: String?,
+    val isIncognito: Boolean,
+)
