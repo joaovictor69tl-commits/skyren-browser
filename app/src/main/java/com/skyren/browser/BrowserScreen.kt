@@ -466,6 +466,7 @@ private fun BrowserDialogs(
     onDismissSavedList: () -> Unit,
     onOpenSavedEntry: (BrowserEntry) -> Unit,
     onRemoveBookmark: (String) -> Unit,
+    onRemoveHistory: (String) -> Unit,
 ) {
     if (showDownloads) {
         DownloadListDialog(downloads, onDismissDownloads, onOpenDownload, onRefreshDownloads, onCancelDownload)
@@ -478,6 +479,7 @@ private fun BrowserDialogs(
             onDismiss = onDismissSavedList,
             onOpenEntry = onOpenSavedEntry,
             onRemoveBookmark = onRemoveBookmark,
+            onRemoveHistory = onRemoveHistory,
         )
     }
 }
