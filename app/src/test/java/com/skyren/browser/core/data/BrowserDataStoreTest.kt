@@ -57,8 +57,32 @@ class BrowserDataStoreTest {
         )
         val updated = updatedHistoryEntries(initial, BrowserEntry("https://one.example", "One again"), limit = 3)
         assertEquals(3, updated.size)
-        assertEquals("https://one.example/", updated.first().url)
-        assertEquals("https://two.example/", updated[1].url)
+        assertEquals("https://one.example", updated.first().url)
+        assertEquals("https://two.example", updated[1].url)
+    }
+
+    @Test
+    fun historyUsesNormalizedKeyForTrailingSlashDuplicatesButKeepsOriginalUrl() {
+        val initial = listOf(BrowserEntry("https://example.com", "Example"))
+        val updated = updatedHistoryEntries(initial, BrowserEntry("https://example.com/", "Example slash"))
+        assertEquals(initial, updated)
+    }
+
+    @Test
+    fun historyPreservesTrailingSlashInPathAndOriginalHostCase() {
+        val entry = BrowserEntry("https://EXAMPLE.com/pasta/", "Pasta")
+        val updated = updatedHistoryEntries(emptyList(), entry)
+        assertEquals(entry, updated.single())
+    }
+
+    @Test
+    fun bookmarksPreserveOriginalUrlWhileComparingNormalizedDuplicates() {
+        val original = BrowserEntry("HTTPS://EXAMPLE.COM/pasta/", "Pasta")
+        val added = toggledBookmarkEntries(emptyList(), original)
+        assertEquals(original, added?.first?.single())
+        val duplicate = toggledBookmarkEntries(added?.first.orEmpty(), BrowserEntry("https://example.com/pasta/", "Other"))
+        assertEquals(emptyList<BrowserEntry>(), duplicate?.first)
+        assertEquals(false, duplicate?.second)
     }
 
     @Test

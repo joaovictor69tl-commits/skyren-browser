@@ -127,7 +127,7 @@ internal fun updatedHistoryEntries(
     require(limit > 0) { "History limit must be positive" }
     val normalized = normalizeHttpUrl(newEntry.url) ?: return existing
     if (existing.firstOrNull()?.let { normalizeHttpUrl(it.url) } == normalized) return existing
-    return (listOf(BrowserEntry(normalized, newEntry.title)) + existing).take(limit)
+    return (listOf(newEntry) + existing).take(limit)
 }
 
 internal fun toggledBookmarkEntries(
@@ -137,8 +137,8 @@ internal fun toggledBookmarkEntries(
     val normalized = normalizeHttpUrl(newEntry.url) ?: return null
     val remaining = existing.filterNot { normalizeHttpUrl(it.url) == normalized }
     if (remaining.size != existing.size) return remaining to false
-    val host = URI(normalized).host.orEmpty()
-    return (listOf(BrowserEntry(normalized, newEntry.title.ifBlank { host })) + existing) to true
+    val host = URI(newEntry.url.trim()).host.orEmpty()
+    return (listOf(newEntry.copy(title = newEntry.title.ifBlank { host })) + existing) to true
 }
 
 internal fun withoutHistoryEntry(
