@@ -1,6 +1,7 @@
 package com.skyren.browser.core.engine
 
 const val INCOGNITO_PROFILE_NAME = "skyren_incognito"
+
 fun interface IncognitoProfileCleaner {
     fun clearProfile()
 }

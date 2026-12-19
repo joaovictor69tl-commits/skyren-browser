@@ -231,7 +231,11 @@ class BrowserTabManagerTest {
         val cleaner =
             IncognitoProfileCleaner {
                 cleanupCount += 1
-                assertTrue(factory.engines.values.filter { it.isIncognito }.all { it.destroyed })
+                assertTrue(
+                    factory.engines.values
+                        .filter { it.isIncognito }
+                        .all { it.destroyed },
+                )
             }
         val manager =
             BrowserTabManager(factory, MemorySessionStore(), incognitoProfileCleaner = cleaner) {
@@ -374,7 +378,9 @@ class BrowserTabManagerTest {
             }
         }
 
-        inner class FakeEngine(val isIncognito: Boolean) : BrowserEngine {
+        inner class FakeEngine(
+            val isIncognito: Boolean,
+        ) : BrowserEngine {
             var destroyed = false
             var failStop = false
 

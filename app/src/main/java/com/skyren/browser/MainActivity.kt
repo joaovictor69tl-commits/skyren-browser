@@ -24,16 +24,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.core.net.toUri
-import com.skyren.browser.core.engine.AndroidIncognitoProfileStore
-import com.skyren.browser.core.engine.INCOGNITO_UNAVAILABLE_MESSAGE
-import com.skyren.browser.core.engine.isIncognitoModeAvailable
+import androidx.webkit.WebViewFeature
 import com.skyren.browser.core.data.BrowserDataStore
 import com.skyren.browser.core.data.BrowserEntry
-import androidx.webkit.WebViewFeature
 import com.skyren.browser.core.data.canSaveBookmark
 import com.skyren.browser.core.data.shouldRecordHistory
+import com.skyren.browser.core.engine.AndroidIncognitoProfileStore
 import com.skyren.browser.core.engine.AndroidWebViewEngine
 import com.skyren.browser.core.engine.BrowserEngineFactory
+import com.skyren.browser.core.engine.INCOGNITO_UNAVAILABLE_MESSAGE
+import com.skyren.browser.core.engine.isIncognitoModeAvailable
 import com.skyren.browser.core.search.BrowserInputResolver
 import com.skyren.browser.core.search.BrowserInputResult
 import com.skyren.browser.core.search.SearchEngine
@@ -41,6 +41,7 @@ import com.skyren.browser.core.tabs.BrowserTabManager
 import com.skyren.browser.core.tabs.SharedPreferencesTabSessionStore
 
 private const val HOME_URL = "https://www.google.com"
+
 class MainActivity : ComponentActivity() {
     private lateinit var tabManager: BrowserTabManager
     private lateinit var dataStore: BrowserDataStore
@@ -346,11 +347,12 @@ class MainActivity : ComponentActivity() {
                 } else {
                     "Download iniciado: $fileName"
                 }
-            Toast.makeText(
-                this,
-                message,
-                if (isIncognito) Toast.LENGTH_LONG else Toast.LENGTH_SHORT,
-            ).show()
+            Toast
+                .makeText(
+                    this,
+                    message,
+                    if (isIncognito) Toast.LENGTH_LONG else Toast.LENGTH_SHORT,
+                ).show()
         } catch (_: Exception) {
             Toast.makeText(this, "Não foi possível iniciar o download.", Toast.LENGTH_LONG).show()
         }
