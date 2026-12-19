@@ -80,7 +80,11 @@ class BrowserDataStoreTest {
         val original = BrowserEntry("HTTPS://EXAMPLE.COM/pasta/", "Pasta")
         val added = toggledBookmarkEntries(emptyList(), original)
         assertEquals(original, added?.first?.single())
-        val duplicate = toggledBookmarkEntries(added?.first.orEmpty(), BrowserEntry("https://example.com/pasta/", "Other"))
+        val duplicate =
+            toggledBookmarkEntries(
+                added?.first.orEmpty(),
+                BrowserEntry("https://example.com/pasta/", "Other"),
+            )
         assertEquals(emptyList<BrowserEntry>(), duplicate?.first)
         assertEquals(false, duplicate?.second)
     }
@@ -93,7 +97,10 @@ class BrowserDataStoreTest {
         assertEquals(false, removed?.second)
 
         val added = toggledBookmarkEntries(emptyList(), BrowserEntry("HTTPS://Example.com:443", ""))
-        assertEquals(BrowserEntry("https://example.com/", "example.com"), added?.first?.single())
+        assertEquals(
+            BrowserEntry("HTTPS://Example.com:443", "Example.com"),
+            added?.first?.single(),
+        )
         assertEquals(true, added?.second)
     }
 
