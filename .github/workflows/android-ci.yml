@@ -81,6 +81,9 @@ jobs:
           echo "Quality-gate diff guard: PASSED"
       - name: Format Kotlin sources
         run: ./gradlew --no-daemon ktlintFormat
+      - name: Save formatting patch
+        if: always()
+        run: git diff > format.patch
       - name: Guard formatting-only changes
         run: python3 .github/scripts/check_format_only.py
       - name: Test formatting guard
@@ -93,6 +96,7 @@ jobs:
         with:
           name: static-analysis-reports
           path: |
+            format.patch
             app/build/reports/lint-results-debug.html
             app/build/reports/ktlint/
             app/build/reports/detekt/
