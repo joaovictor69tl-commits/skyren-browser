@@ -16,6 +16,9 @@ class FormattingGuardTests(unittest.TestCase):
         self.assertTrue(equivalent("call(a, b,)", "call(a, b)"))
         self.assertTrue(equivalent("call(a, // retained\n)", "call(a // retained\n)"))
 
+    def test_generic_trailing_comma_passes(self):
+        self.assertTrue(equivalent("val x: Box<A,> = value", "val x: Box<A> = value"))
+
     def test_string_content_change_fails(self):
         self.assertFalse(equivalent('val s = "same"', 'val s = "changed"'))
 

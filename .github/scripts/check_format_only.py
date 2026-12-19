@@ -45,7 +45,7 @@ def without_trailing_commas(tokens: list[tuple[str, str]]) -> list[tuple[str, st
                 "BLOCK_COMMENT",
             }:
                 following += 1
-            if following < len(tokens) and tokens[following][1] in {")", "]", "}"}:
+            if following < len(tokens) and tokens[following][1] in {")", "]", "}", ">"}:
                 continue
         result.append(token)
     return result
