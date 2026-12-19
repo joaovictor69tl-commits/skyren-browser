@@ -14,6 +14,11 @@ These gates apply to every feature. A feature is not considered complete because
 
 ## 2. Browser quality gates
 - URL parsing handles schemes, domains, whitespace and search queries safely.
+- Reject unsafe URL schemes and URLs containing embedded credentials.
+- Reject invalid ports and keep user search text encoded without changing its meaning.
+- Handle WebView renderer termination by disposing the dead instance and creating a fresh one.
+- Explicitly cancel TLS certificate errors; never provide a proceed-through-error path.
+- Keep Safe Browsing enabled where supported and restrict file/content access unless a reviewed feature requires it.
 - Back/forward/reload state remains consistent with the WebView.
 - WebView lifecycle is handled across activity recreation and app backgrounding.
 - Tabs are isolated and do not leak state across sessions.
@@ -41,12 +46,25 @@ These gates apply to every feature. A feature is not considered complete because
 - Provide controls to clear conversation history.
 
 ## 5. Release gates
-- Clean reproducible Gradle build.
+- Clean reproducible Gradle build through the committed Gradle Wrapper.
 - Unit and instrumentation tests pass.
-- Static analysis and dependency review pass.
+- Android Lint, ktlint and detekt pass.
+- Dependency and license review pass.
 - Manual smoke test on the primary Redmi 12 / Android 15 target.
 - Regression test of core navigation after every browser-engine change.
 - No release claim until an installable build has been produced and tested.
+- No APK is distributed to the user until the browser is feature-complete and release gates pass.
 
 ## 6. Current validation status
-The repository has starter source and design documentation only. It has not yet passed a clean Android build, automated test suite, emulator test or physical-device test. Those are explicit upcoming gates, not assumed successes.
+
+The foundation branch contains the initial browser hardening slice: URL/search resolution, Google and DuckDuckGo selection, navigation progress/error feedback, renderer recovery, TLS-error cancellation, restrictive WebView defaults and manifest privacy defaults.
+
+The Android build uses minSdk 26, compileSdk 37.2 and targetSdk 36. The lower targetSdk is deliberate: Android 17 runtime behavior is not yet validated on the Stage 9 device/emulator matrix. Lint's OldTargetApi check is therefore explicitly deferred and must be re-enabled after that review; all other Lint warnings remain errors. Toolchain pins are AGP 9.5.3, Kotlin 2.4.21, Compose BOM 2026.12.00, Gradle 9.9.4 and JDK 17. The Gradle 9.9.4 binary distribution is pinned to the official SHA-256 published at https://gradle.org/release-checksums/. Static analysis uses ktlint Gradle plugin 15.0.1 and Detekt 2.0.0-alpha.7. Detekt 2 remains an alpha dependency; revisit it when a compatible stable release is available.
+
+The CI workflow has four gated jobs: wrapper validation; static analysis and unit tests after wrapper validation; assembleDebug after all three preceding jobs succeed. It uses current GitHub Actions major versions and uploads the debug APK only as an internal CI artifact plus reports, with 14-day retention. The internal artifact is not a user release.
+
+**Stage 0 is complete. Stage 1 is approved** on commit `822901b106c1104b7085391ffafcfa3de53dc52b`, validation run https://github.com/joaovictor69tl-commits/skyren-browser/actions/runs/50378996995. All four jobs succeeded: Gradle Wrapper validation, static analysis, unit tests and assembleDebug. The workflow uploaded three internal artifacts: unit-test reports, static-analysis reports and the debug APK. These artifacts are CI evidence only, not a user release.
+
+**Stage 2 is next:** define the browser-engine contract, implement tab/session management with a maximum of three live WebViews, persist session metadata only, and add lifecycle/recovery tests. Stage 2 must not be marked complete until its own gates pass.
+
+Android instrumentation and physical-device tests have not been run. The Redmi 12 variant/chipset is still not confirmed. The browser remains an early foundation, not a complete product.
