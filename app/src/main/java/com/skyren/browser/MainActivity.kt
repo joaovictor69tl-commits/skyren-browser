@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
     private var canGoForward by mutableStateOf(false)
     private var errorMessage by mutableStateOf<String?>(null)
     private var downloads by mutableStateOf<List<BrowserDownload>>(emptyList())
+    private val failedPageLoads = mutableSetOf<String>()
     private var downloadReceiverRegistered = false
     private val downloadReceiver =
         object : BroadcastReceiver() {
@@ -181,6 +182,7 @@ class MainActivity : ComponentActivity() {
         object : AndroidWebViewEngine.Callbacks {
             override fun onPageStarted(url: String) {
                 runOnUiThread {
+                    failedPageLoads.remove(tabId)
                     if (tabManager.activeId() == tabId) {
                         isLoading = true
                         errorMessage = null
@@ -198,7 +200,8 @@ class MainActivity : ComponentActivity() {
                     if (tabManager.snapshots().any { it.id == tabId }) {
                         tabManager.updatePage(tabId, url, title)
                         val isIncognito = tabManager.snapshots().firstOrNull { it.id == tabId }?.isIncognito == true
-                        if (shouldRecordHistory(isIncognito)) {
+                        val pageLoadFailed = failedPageLoads.remove(tabId)
+                        if (shouldRecordHistory(isIncognito) && !pageLoadFailed) {
                             dataStore.addHistory(BrowserEntry(url, title))
                         }
                     }
@@ -223,6 +226,7 @@ class MainActivity : ComponentActivity() {
 
             override fun onMainFrameError(message: String) {
                 runOnUiThread {
+                    failedPageLoads.add(tabId)
                     if (tabManager.activeId() == tabId) {
                         isLoading = false
                         errorMessage = message
@@ -463,6 +467,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun closeTab(tabId: String) {
+        failedPageLoads.remove(tabId)
         updateIncognitoWindow()
         val wasActive = tabManager.activeId() == tabId
         try {

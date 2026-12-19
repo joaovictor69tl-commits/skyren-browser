@@ -36,11 +36,8 @@ class BrowserDataStore(
     }
 
     fun addHistory(entry: BrowserEntry) {
-        val normalized = normalizeHttpUrl(entry.url) ?: return
-        val entries = history().toMutableList()
-        if (entries.firstOrNull()?.let { normalizeHttpUrl(it.url) } == normalized) return
-        entries.add(0, BrowserEntry(normalized, entry.title))
-        writeEntries(KEY_HISTORY, entries.take(MAX_HISTORY_ENTRIES))
+        val updated = updatedHistoryEntries(history(), entry)
+        if (updated != history()) writeEntries(KEY_HISTORY, updated)
     }
 
     fun clearHistory() {
@@ -106,4 +103,15 @@ internal fun normalizeHttpUrl(rawUrl: String): String? {
         append(uri.rawPath?.ifEmpty { "/" } ?: "/")
         uri.rawQuery?.let { append('?').append(it) }
     }
+}
+
+internal fun updatedHistoryEntries(
+    existing: List<BrowserEntry>,
+    newEntry: BrowserEntry,
+    limit: Int = 500,
+): List<BrowserEntry> {
+    require(limit > 0) { "History limit must be positive" }
+    val normalized = normalizeHttpUrl(newEntry.url) ?: return existing
+    if (existing.firstOrNull()?.let { normalizeHttpUrl(it.url) } == normalized) return existing
+    return (listOf(BrowserEntry(normalized, newEntry.title)) + existing).take(limit)
 }

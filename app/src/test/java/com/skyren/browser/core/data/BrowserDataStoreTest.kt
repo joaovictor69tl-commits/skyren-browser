@@ -35,4 +35,29 @@ class BrowserDataStoreTest {
         assertNull(normalizeHttpUrl("https:///missing-host"))
         assertNull(normalizeHttpUrl("not a url"))
     }
+
+    @Test
+    fun historyIgnoresInvalidUrlsAndConsecutiveDuplicates() {
+        val initial = listOf(BrowserEntry("https://example.com/", "Example"))
+        assertEquals(
+            initial,
+            updatedHistoryEntries(initial, BrowserEntry("file:///private", "Private")),
+        )
+        assertEquals(
+            initial,
+            updatedHistoryEntries(initial, BrowserEntry("HTTPS://EXAMPLE.COM:443/#top", "Updated")),
+        )
+    }
+
+    @Test
+    fun historyKeepsNonConsecutiveVisitsAndEnforcesLimit() {
+        val initial = listOf(
+            BrowserEntry("https://two.example", "Two"),
+            BrowserEntry("https://one.example", "One"),
+        )
+        val updated = updatedHistoryEntries(initial, BrowserEntry("https://one.example", "One again"), limit = 3)
+        assertEquals(3, updated.size)
+        assertEquals("https://one.example/", updated.first().url)
+        assertEquals("https://two.example/", updated[1].url)
+    }
 }
