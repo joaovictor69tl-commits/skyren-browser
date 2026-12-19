@@ -17,59 +17,73 @@ TOKEN_RE = re.compile(
     r'(?P<PUNCT>.)',
     re.DOTALL,
 )
+IMPORT_RE = re.compile(r'^\s*import\s+([^\s]+(?:\s+as\s+[^\s]+)?)\s*(?://(.*))?$')
 
 
-def tokenize(source: str) -> list[tuple[str, str, int]]:
+def tokenize(source: str) -> list[tuple[str, str]]:
     result = []
     for match in TOKEN_RE.finditer(source):
         kind = match.lastgroup
-        if kind == "WS":
-            continue
-        line = source.count("\n", 0, match.start()) + 1
-        result.append((kind or "PUNCT", match.group(), line))
+        if kind != "WS":
+            result.append((kind or "PUNCT", match.group()))
     return result
 
 
-def canonical_tokens(source: str) -> list[tuple[str, str]]:
-    tokens = tokenize(source)
-    filtered = []
-    for index, token in enumerate(tokens):
-        if token[1] == ",":
-            following = index + 1
-            while following < len(tokens) and tokens[following][0] == "COMMENT":
-                following += 1
-            if following < len(tokens) and tokens[following][1] in (")", "]", "}"):
-                continue
-        filtered.append(token)
-    tokens = filtered
-
-    imports = []
-    index = 0
-    while index < len(tokens):
-        if tokens[index][0] == "ID" and tokens[index][1] == "import":
-            end = index + 1
-            while end < len(tokens) and tokens[end][2] == tokens[index][2]:
-                end += 1
-            imports.append((index, end, tokens[index:end]))
-            index = end
+def split_imports(source: str) -> tuple[list[str], str, list[str]]:
+    imports: list[str] = []
+    body: list[str] = []
+    import_comments: list[str] = []
+    for line in source.splitlines():
+        match = IMPORT_RE.match(line)
+        if not match:
+            body.append(line)
+            continue
+        imports.append(match.group(1))
+        comment = match.group(2)
+        if comment is not None:
+            import_comments.append("//" + comment)
+            body.append("//" + comment)
         else:
-            index += 1
-    if len(imports) > 1:
-        removed = {position for start, end, _ in imports for position in range(start, end)}
-        first = imports[0][0]
-        remainder = [token for pos, token in enumerate(tokens) if pos not in removed]
-        insertion = sum(pos not in removed for pos in range(first))
-        ordered = sorted(
-            (group for _, _, group in imports),
-            key=lambda group: tuple((token[0], token[1]) for token in group),
-        )
-        flat = [token for group in ordered for token in group]
-        tokens = remainder[:insertion] + flat + remainder[insertion:]
-    return [(kind, value) for kind, value, _ in tokens]
+            body.append("")
+    return imports, "\n".join(body), import_comments
+
+
+def import_name(declaration: str) -> str | None:
+    if declaration.endswith(".*"):
+        return None
+    if " as " in declaration:
+        return declaration.rsplit(" as ", 1)[1]
+    return declaration.rsplit(".", 1)[-1]
 
 
 def equivalent(original: str, formatted: str) -> bool:
-    return canonical_tokens(original) == canonical_tokens(formatted)
+    original_imports, original_body, original_comments = split_imports(original)
+    formatted_imports, formatted_body, formatted_comments = split_imports(formatted)
+
+    # Imports may be reordered or unused imports may be removed by ktlintFormat.
+    # Added or rewritten imports are not formatting-only changes.
+    original_set = set(original_imports)
+    formatted_set = set(formatted_imports)
+    if not formatted_set.issubset(original_set):
+        return False
+
+    original_body_tokens = tokenize(original_body)
+    for removed in original_set - formatted_set:
+        name = import_name(removed)
+        if name is None:
+            return False
+        for index, (kind, value) in enumerate(original_body_tokens):
+            if kind != "ID" or value != name:
+                continue
+            previous = original_body_tokens[index - 1][1] if index > 0 else None
+            following = original_body_tokens[index + 1][1] if index + 1 < len(original_body_tokens) else None
+            if previous != "." or following == "(":
+                return False
+
+    # Comments, including comments attached to imports, remain exact and ordered.
+    if original_comments != formatted_comments:
+        return False
+    return tokenize(original_body) == tokenize(formatted_body)
 
 
 def git(*args: str) -> str:
