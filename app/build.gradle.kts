@@ -56,7 +56,7 @@ ktlint {
 detekt {
     buildUponDefaultConfig = true
     allRules = false
-    ignoreFailures.set(true)
+    ignoreFailures.set(false)
     config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
 }
 
