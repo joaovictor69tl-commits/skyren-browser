@@ -69,7 +69,7 @@ jobs:
           SUPPRESS_PATTERN='@Sup''press'
           IGNORE_PATTERN='ignore''Failures'
           ABORT_PATTERN='abort''OnError'
-          if printf '%s\n' "$DIFF" | grep -E "^\\+[^+].*$SUPPRESS_PATTERN[[:space:]]*\\(|$IGNORE_PATTERN[[:space:]]*=[[:space:]]*true|$IGNORE_PATTERN[.]set\\([[:space:]]*true\\)|$ABORT_PATTERN[[:space:]]*=[[:space:]]*false)"; then
+          if printf '%s\n' "$DIFF" | grep -E "^[+].*($SUPPRESS_PATTERN[[:space:]]*\\(|$IGNORE_PATTERN[[:space:]]*=[[:space:]]*true|$IGNORE_PATTERN[.]set\\([[:space:]]*true\\)|$ABORT_PATTERN[[:space:]]*=[[:space:]]*false)"; then
             echo "::error::The change weakens a required quality gate."
             exit 1
           fi
